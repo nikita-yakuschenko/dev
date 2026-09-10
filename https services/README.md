@@ -72,6 +72,8 @@ GET <базовый_URL>/warehouses/get?code=01&name=Основной
 | ПартииТоваровНаСкладах | stockbalances | get | GetStockBalances | [ПартииТоваровНаСкладах/README.md](ПартииТоваровНаСкладах/README.md) |
 | КассовыеДокументы | cashorders | get | GetCashOrders | [КассовыеДокументы/README.md](КассовыеДокументы/README.md) |
 | БанковскиеДокументы | bankpayments | get | GetBankPayments | [БанковскиеДокументы/README.md](БанковскиеДокументы/README.md) |
+| ЗакрытиеЗаказовПокупателей | orderclosings | get | GetOrderClosings | [ЗакрытиеЗаказовПокупателей/README.md](ЗакрытиеЗаказовПокупателей/README.md) |
+| КорректировкаДолга | debtadjustments | get | GetDebtAdjustments | [КорректировкаДолга/README.md](КорректировкаДолга/README.md) |
 
 Итоговый URL для вызова, например, справочника складов: **`<базовый_URL>/warehouses/get`** (с опциональными query-параметрами). Имена сервисов и методов в вашей конфигурации могут отличаться — они задаются при настройке HTTP-сервисов в 1С; в коде важно привязать путь к нужной экспортной функции.
 
@@ -177,5 +179,7 @@ URL вызывается в формате **`<базовый_URL>/<сервис
 | suppliers / get | Поставщики | name, inn; full |
 | materials / get | Номенклатура (дерево) | code, name, group, type, ngroup, article, supplier, service |
 | specifications / get | Спецификации номенклатуры | code, name, material; year, month; full |
+| orderclosings / get | Закрытие заказов покупателей | from, to; date; code; approved; org, division, responsible, comment, type, reason, order, contractor; full |
+| debtadjustments / get | Корректировка долга | from, to; date; code; summ; approved; org, division, responsible, comment, type, debtor, creditor, contractor, contract, order, debttype; full |
 
 Подробное описание параметров, типов и форматов — в **README.md** соответствующей папки в `bsl/`.

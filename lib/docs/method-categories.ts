@@ -64,6 +64,13 @@ export const METHOD_CATALOG: Record<MethodCategoryId, MethodCatalogEntry[]> = {
       endpoint: "GET /main/hs/bankpayments/get",
       docTitle: "Получить банковские документы",
     },
+    {
+      slug: "methods/debtadjustments-get",
+      navTitle: "Корректировки долга",
+      service: "debtadjustments",
+      endpoint: "GET /main/hs/debtadjustments/get",
+      docTitle: "Получить корректировки долга",
+    },
   ],
   sales: [
     {
@@ -72,6 +79,13 @@ export const METHOD_CATALOG: Record<MethodCategoryId, MethodCatalogEntry[]> = {
       service: "orders",
       endpoint: "GET /main/hs/orders/get",
       docTitle: "Получить заказы покупателей",
+    },
+    {
+      slug: "methods/orderclosings-get",
+      navTitle: "Закрытие заказов",
+      service: "orderclosings",
+      endpoint: "GET /main/hs/orderclosings/get",
+      docTitle: "Получить закрытия заказов покупателей",
     },
   ],
   suppliers: [

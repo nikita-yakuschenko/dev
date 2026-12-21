@@ -42,7 +42,9 @@ it.each(["employee", "extranet"])("checks state and %s membership", async type =
   const req = request(path, stateCookie + "=" + state);
   const user = {ID:"1", ACTIVE:true};
   const fetchMock = vi.fn()
-    .mockResolvedValueOnce(Response.json({domain, access_token:"token"}))
+    .mockResolvedValueOnce(Response.json({
+      domain:"oauth.bitrix.info", access_token:"token", client_endpoint:`https://${domain}/rest/`,
+    }))
     .mockResolvedValueOnce(Response.json({result:user}))
     .mockResolvedValueOnce(Response.json({result:[{...user, USER_TYPE:type}]}));
   vi.stubGlobal("fetch", fetchMock);
@@ -51,6 +53,7 @@ it.each(["employee", "extranet"])("checks state and %s membership", async type =
   expect((await callback(req)).status).toBe(403);
   expect(fetchMock).toHaveBeenCalledTimes(3);
   if (type === "extranet") return expect(res.status).toBe(403);
+  expect(res.status).toBe(302);
   const cookie = session + "=" + res.cookies.get(session)!.value;
   expect(proxy(request("/", cookie + "a")).status).toBe(302);
   const page = request("/", cookie);
@@ -60,4 +63,20 @@ it.each(["employee", "extranet"])("checks state and %s membership", async type =
   logout(page);
   expect(proxy(page).status).toBe(302);
   vi.useRealTimers();
+});
+
+it.each([
+  "https://other.bitrix24.ru/rest/",
+  `https://${domain}/rest/extra`,
+  `https://${domain}/rest/ `,
+  undefined,
+])("rejects client_endpoint %s before calling REST", async client_endpoint => {
+  const state = login().cookies.get(stateCookie)!.value;
+  const req = request("/auth/bitrix/callback?code=test&state=" + state, stateCookie + "=" + state);
+  const fetchMock = vi.fn().mockResolvedValueOnce(Response.json({domain, access_token:"token", client_endpoint}));
+  vi.stubGlobal("fetch", fetchMock);
+  const res = await callback(req);
+  expect(res.status).toBe(403);
+  expect(await res.text()).toBe("Access denied");
+  expect(fetchMock).toHaveBeenCalledTimes(1);
 });

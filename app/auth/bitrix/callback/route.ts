@@ -21,9 +21,11 @@ export async function GET(req: NextRequest) {
       grant_type:"authorization_code", code, client_id:process.env.B24_CLIENT_ID!,
       client_secret:process.env.B24_CLIENT_SECRET!, redirect_uri:process.env.B24_REDIRECT_URI!,
     });
-    if (token.domain !== domain || !token.access_token) return denied;
-    const base = `https://${domain}/rest/`;
-    const auth = token.access_token;
+    const auth = token?.access_token;
+    if (!auth) return denied;
+    // token.domain may identify the OAuth server instead of the portal.
+    const base = token.client_endpoint;
+    if (base !== `https://${domain}/rest/`) return denied;
     const {result:user} = await post(base + "user.current.json", {auth});
     if (user?.ACTIVE !== true || !/^[1-9]\d*$/.test(user.ID)) return denied;
     // user.current omits USER_TYPE. Check the same account in the directory.

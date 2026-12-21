@@ -2,6 +2,7 @@ import { checkUserAdmin, rememberSessionRole } from "@/lib/admin/roles";
 import { isUserBlocked } from "@/lib/admin/user-directory";
 import { bitrixPhotoUrl, bitrixUserName, userGetSelect } from "@/lib/bitrix-user";
 import { loginPath, nextCookie } from "@/lib/login-path";
+import { recordAccessEvent } from "@/lib/notifications";
 import { publicUrl } from "@/lib/public-url";
 import { NextRequest, NextResponse } from "next/server";
 import { consume, issue, options, session, stateCookie, ttl } from "@/lib/session";
@@ -55,8 +56,14 @@ export async function GET(req: NextRequest) {
     const account = Array.isArray(result) && result.find(u => String(u.ID) === id);
     if (account?.ACTIVE !== true) return denied("oauth", "account");
     if (account.USER_TYPE !== "employee") return denied("not_employee", "account");
+    const name = bitrixUserName(account as Record<string, unknown>, `Пользователь ${id}`);
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0] ?? null;
+    const userAgent = req.headers.get("user-agent");
     // Blocking revokes sessions, so the block is re-checked before a new session is issued.
-    if (isUserBlocked(id)) return denied("blocked", "access");
+    if (isUserBlocked(id)) {
+      recordAccessEvent("blocked", { userId: id, userName: name, ip, userAgent });
+      return denied("blocked", "access");
+    }
 
     // Bitrix24 admins may edit documentation. Scope failures degrade to non-admin.
     let isAdmin = false;
@@ -68,8 +75,9 @@ export async function GET(req: NextRequest) {
 
     const path = loginPath(req.cookies.get(nextCookie)?.value);
     const value = issue(id, domain, req.headers);
+    recordAccessEvent("login", { userId: id, userName: name, ip, userAgent });
     rememberSessionRole(value, isAdmin, auth, {
-      name: bitrixUserName(account as Record<string, unknown>, `Пользователь ${id}`),
+      name,
       photo: bitrixPhotoUrl((account as Record<string, unknown>).PERSONAL_PHOTO, domain),
     });
     const res = NextResponse.redirect(publicUrl(path, req), 302);

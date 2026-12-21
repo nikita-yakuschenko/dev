@@ -22,7 +22,12 @@ export default async function UppApiLayout({ children }: { children: ReactNode }
   const viewer = await portalViewer();
 
   return (
-    <PortalShell canEdit={viewer.canEdit} userName={viewer.name} userPhoto={viewer.photo}>
+    <PortalShell
+      canEdit={viewer.canEdit}
+      userName={viewer.name}
+      userPhoto={viewer.photo}
+      unread={viewer.unread}
+    >
       <div className="grid gap-6 lg:gap-8 xl:grid-cols-[15rem_minmax(0,1fr)] 2xl:grid-cols-[16rem_minmax(0,1fr)]">
         <aside className="xl:sticky xl:top-4 xl:h-fit">
           <div className="mb-3 px-1">

@@ -168,6 +168,12 @@ it("logs in with the fields requested from user.get", async () => {
   expect(res.headers.get("location")).toBe("https://example.org/");
   const cookie = session + "=" + res.cookies.get(session)!.value;
   expect(proxy(request("/", cookie)).status).toBe(200);
+
+  const event = getDocsDb()
+    .prepare("SELECT kind, userId, userName FROM access_events ORDER BY id DESC LIMIT 1")
+    .get() as { kind: string; userId: string; userName: string };
+  expect(event).toEqual({ kind: "login", userId: "1", userName: "Иван Петров" });
+  expect(JSON.stringify(event)).not.toContain("token");
 });
 
 it("stores only the name and surname in the session profile", async () => {
@@ -232,6 +238,11 @@ it("denies a blocked user without issuing a session", async () => {
   expect(sessionCount("1")).toBe(before);
   expect(warn).toHaveBeenCalledWith("b24.auth.denied", { reason: "blocked", stage: "access" });
   expect(JSON.stringify(warn.mock.calls)).not.toContain("token");
+
+  const event = getDocsDb()
+    .prepare("SELECT kind, userId, userName FROM access_events ORDER BY id DESC LIMIT 1")
+    .get() as { kind: string; userId: string; userName: string };
+  expect(event).toEqual({ kind: "blocked", userId: "1", userName: "Иван Петров" });
 });
 
 it("lets a blocked user back in after the access is returned", async () => {

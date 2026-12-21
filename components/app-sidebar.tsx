@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import {
+  IconBell,
   IconBraces,
   IconChevronDown,
   IconEdit,
@@ -16,9 +17,16 @@ type SidebarProps = {
   canEdit?: boolean;
   userName?: string | null;
   userPhoto?: string | null;
+  unread?: number;
 };
 
-export function AppSidebar({ canEdit = false, userName = null, userPhoto = null }: SidebarProps) {
+export function AppSidebar({
+  canEdit = false,
+  userName = null,
+  userPhoto = null,
+  unread = 0,
+}: SidebarProps) {
+  const signedIn = canEdit || !!userName || !!userPhoto;
   return (
     <aside className="hidden h-svh w-72 shrink-0 overflow-hidden border-r border-sidebar-border bg-sidebar backdrop-blur-xl lg:block">
       <div className="flex h-full flex-col gap-6 px-4 py-5">
@@ -70,6 +78,21 @@ export function AppSidebar({ canEdit = false, userName = null, userPhoto = null 
               </Link>
             </div>
           </details>
+
+          {signedIn ? (
+            <Link
+              href="/notifications"
+              className="group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-sidebar-foreground/72 transition hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            >
+              <IconBell className="size-4 text-sidebar-foreground/50 transition group-hover:text-primary" />
+              <span className="flex-1">Уведомления</span>
+              {unread > 0 ? (
+                <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground">
+                  {unread > 99 ? "99+" : unread}
+                </span>
+              ) : null}
+            </Link>
+          ) : null}
 
           {canEdit ? (
             <Link

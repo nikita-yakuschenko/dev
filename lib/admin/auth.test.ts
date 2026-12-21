@@ -14,6 +14,7 @@ import {
   isAdminAuthenticated,
   isValidAdminPassword,
   portalViewer,
+  notificationViewer,
   requireAdmin,
 } from "@/lib/admin/auth";
 import { getDocsDb, resetDocsDbForTests } from "@/lib/docs/db";
@@ -77,7 +78,9 @@ describe("admin auth helpers", () => {
       canEdit: false,
       name: "Иван Петров",
       photo: null,
+      unread: 0,
     });
+    await expect(notificationViewer()).resolves.toEqual({ key: "1", isAdmin: false });
     await expect(requireAdmin()).rejects.toThrow("NEXT_REDIRECT:/api/1c-upp");
   });
 
@@ -85,12 +88,33 @@ describe("admin auth helpers", () => {
     cookiesMap.clear();
     getDocsDb().prepare("DELETE FROM sessions").run();
     createSessionRow(true);
-
     await expect(portalViewer()).resolves.toEqual({
       canEdit: true,
       name: "Иван Петров",
       photo: null,
+      unread: 0,
     });
+    await expect(notificationViewer()).resolves.toEqual({ key: "1", isAdmin: true });
     await expect(requireAdmin()).resolves.toBeUndefined();
+  });
+
+  it("keys the password admin notifications by admin", async () => {
+    cookiesMap.clear();
+    getDocsDb().prepare("DELETE FROM sessions").run();
+    cookiesMap.set(ADMIN_SESSION_COOKIE, createAdminSessionValue());
+
+    await expect(notificationViewer()).resolves.toEqual({ key: "admin", isAdmin: true });
+    await expect(portalViewer()).resolves.toEqual({
+      canEdit: true,
+      name: null,
+      photo: null,
+      unread: 0,
+    });
+  });
+
+  it("has no notification viewer for guests", async () => {
+    cookiesMap.clear();
+
+    await expect(notificationViewer()).resolves.toBeNull();
   });
 });

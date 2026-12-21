@@ -24,6 +24,7 @@ beforeEach(() => {
   vi.unstubAllGlobals();
   getDocsDb().prepare("DELETE FROM sessions").run();
   getDocsDb().prepare("DELETE FROM access_blocks").run();
+  getDocsDb().prepare("DELETE FROM access_events").run();
 });
 
 type SessionInput = {
@@ -219,6 +220,11 @@ it("blocks a user, revokes sessions and unblocks again", async () => {
     .get() as { count: number };
   expect(revoked.count).toBe(1);
   expect(info).toHaveBeenCalledWith("access.block", { userId: "1", blockedBy: "900" });
+  expect(
+    getDocsDb()
+      .prepare("SELECT kind, userId, userName FROM access_events ORDER BY id DESC LIMIT 1")
+      .get(),
+  ).toEqual({ kind: "access.block", userId: "1", userName: "Иван Петров" });
 
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ result: [{ ID: "1", NAME: "Иван", LAST_NAME: "Петров", USER_TYPE: "employee" }] })));
   const blocked = await listPortalUsers();
@@ -228,6 +234,11 @@ it("blocks a user, revokes sessions and unblocks again", async () => {
 
   expect(isUserBlocked("1")).toBe(false);
   expect(info).toHaveBeenCalledWith("access.unblock", { userId: "1" });
+  expect(
+    getDocsDb()
+      .prepare("SELECT kind, userId, userName FROM access_events ORDER BY id DESC LIMIT 1")
+      .get(),
+  ).toEqual({ kind: "access.unblock", userId: "1", userName: "Иван Петров" });
   const restored = await listPortalUsers();
   expect(restored.users.find((user) => user.userId === "1")?.blocked).toBe(false);
 });

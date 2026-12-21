@@ -1,5 +1,6 @@
 import { bitrixPhotoUrl, bitrixUserName, userGetSelect } from "@/lib/bitrix-user";
 import { getDocsDb } from "@/lib/docs/db";
+import { recordAccessEvent } from "@/lib/notifications";
 
 // A live Bitrix24 admin token may read the directory while its admin check is fresh.
 const adminTokenFreshness = 5 * 60 * 1000;
@@ -172,10 +173,15 @@ export function blockUser(userId: string, name: string, blockedBy: string) {
       userId,
     );
   })();
+  recordAccessEvent("access.block", { userId, userName: name });
   console.info("access.block", { userId, blockedBy });
 }
 
 export function unblockUser(userId: string) {
+  const row = getDocsDb()
+    .prepare("SELECT blocked_name FROM access_blocks WHERE userId = ?")
+    .get(userId) as { blocked_name: string | null } | undefined;
   getDocsDb().prepare("DELETE FROM access_blocks WHERE userId = ?").run(userId);
+  recordAccessEvent("access.unblock", { userId, userName: row?.blocked_name ?? null });
   console.info("access.unblock", { userId });
 }

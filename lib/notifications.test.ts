@@ -6,6 +6,7 @@ import {
   markNotificationsRead,
   notificationFeed,
   notificationStamp,
+  notificationUnread,
   recordAccessEvent,
 } from "@/lib/notifications";
 
@@ -45,6 +46,12 @@ function addEvent(
     );
 }
 
+function setMarker(key: string, lastReadAt: number) {
+  getDocsDb()
+    .prepare("INSERT OR REPLACE INTO notification_reads (userId, lastReadAt) VALUES (?, ?)")
+    .run(key, lastReadAt);
+}
+
 function addDoc(title: string, slug: string, updatedAt: string, createdAt: string) {
   getDocsDb()
     .prepare(
@@ -64,12 +71,19 @@ it("shows access events to admins", () => {
 
   const feed = notificationFeed({ key: "900", isAdmin: true });
 
+  expect(feed.tab).toBe("new");
   expect(feed.unread).toBe(4);
   expect(feed.items.map((item) => item.text)).toEqual([
-    "Новый вход: Иван Петров, 21.12 14:36, 1.2.3.4",
-    "Заблокирован вход: Иван Петров, 20.12 11:05",
-    "Доступ закрыт: Пётр Сидоров, 20.12 11:04",
-    "Доступ возвращён: Пётр Сидоров, 20.12 11:03",
+    "Новый вход: Иван Петров",
+    "Заблокирован вход: Иван Петров",
+    "Доступ закрыт: Пётр Сидоров",
+    "Доступ возвращён: Пётр Сидоров",
+  ]);
+  expect(feed.items.map((item) => notificationStamp(item.createdAt))).toEqual([
+    "21.12 14:36",
+    "20.12 11:05",
+    "20.12 11:04",
+    "20.12 11:03",
   ]);
   expect(feed.items.some((item) => item.text.includes("Установка"))).toBe(false);
 });
@@ -84,29 +98,49 @@ it("shows documentation changes to regular users without access events", () => {
   const feed = notificationFeed({ key: "1", isAdmin: false });
 
   expect(feed.items.map((item) => item.text)).toEqual([
-    "Обновлена страница «Установка», 21.12 14:25",
-    "Changelog обновлён, 21.12 14:20",
+    "Обновлена страница «Установка»",
+    "Changelog обновлён",
   ]);
-  expect(feed.items.every((item) => item.unread)).toBe(true);
+  expect(feed.unread).toBe(2);
   expect(feed.items.some((item) => item.text.includes("Новый вход"))).toBe(false);
+});
+
+it("splits new records from the archive by the read marker", () => {
+  const marker = Date.now();
+  addEvent("login", marker - 1000);
+  addEvent("access.block", marker + 1000, { userName: "Пётр Сидоров" });
+  setMarker("900", marker);
+
+  const fresh = notificationFeed({ key: "900", isAdmin: true });
+  expect(fresh.tab).toBe("new");
+  expect(fresh.items.map((item) => item.text)).toEqual(["Доступ закрыт: Пётр Сидоров"]);
+  expect(fresh.total).toBe(1);
+  expect(fresh.unread).toBe(1);
+
+  const archive = notificationFeed({ key: "900", isAdmin: true, }, { tab: "archive" });
+  expect(archive.tab).toBe("archive");
+  expect(archive.items.map((item) => item.text)).toEqual(["Новый вход: Иван Петров"]);
+  expect(archive.total).toBe(1);
+
+  const empty = notificationFeed({ key: "900", isAdmin: false }, { tab: "archive" });
+  expect(empty.items).toEqual([]);
+  expect(notificationUnread({ key: "900", isAdmin: true })).toBe(1);
 });
 
 it("clears the counter after the feed is read", () => {
   addEvent("login", loginTime);
 
-  expect(notificationFeed({ key: "1", isAdmin: true }).unread).toBe(1);
-  expect(notificationFeed({ key: "2", isAdmin: true }).unread).toBe(1);
+  expect(notificationUnread({ key: "1", isAdmin: true })).toBe(1);
+  expect(notificationUnread({ key: "2", isAdmin: true })).toBe(1);
 
   markNotificationsRead("1");
 
-  const read = notificationFeed({ key: "1", isAdmin: true });
-  expect(read.unread).toBe(0);
-  expect(read.items[0].unread).toBe(false);
+  expect(notificationUnread({ key: "1", isAdmin: true })).toBe(0);
+  expect(notificationFeed({ key: "1", isAdmin: true }).items).toEqual([]);
+  // The record moves to the archive as soon as it is no longer new.
+  expect(notificationFeed({ key: "1", isAdmin: true }, { tab: "archive" }).items).toHaveLength(1);
   // Another viewer keeps their own marker.
-  expect(notificationFeed({ key: "2", isAdmin: true }).unread).toBe(1);
-
-  markNotificationsRead("1");
-  expect(notificationFeed({ key: "1", isAdmin: true }).unread).toBe(0);
+  expect(notificationUnread({ key: "2", isAdmin: true })).toBe(1);
 });
 
 it("keeps the password admin marker separate from Bitrix24 users", () => {
@@ -114,23 +148,43 @@ it("keeps the password admin marker separate from Bitrix24 users", () => {
 
   markNotificationsRead("admin");
 
-  expect(notificationFeed({ key: "admin", isAdmin: true }).unread).toBe(0);
-  expect(notificationFeed({ key: "1", isAdmin: true }).unread).toBe(1);
+  expect(notificationUnread({ key: "admin", isAdmin: true })).toBe(0);
+  expect(notificationUnread({ key: "1", isAdmin: true })).toBe(1);
 });
 
 it("returns an empty feed when nothing is recorded", () => {
-  expect(notificationFeed({ key: "1", isAdmin: true })).toEqual({ items: [], unread: 0 });
-  expect(notificationFeed({ key: "1", isAdmin: false })).toEqual({ items: [], unread: 0 });
+  expect(notificationFeed({ key: "1", isAdmin: true })).toEqual({
+    items: [],
+    total: 0,
+    page: 1,
+    pages: 1,
+    tab: "new",
+    unread: 0,
+  });
+  expect(notificationFeed({ key: "1", isAdmin: false }, { tab: "archive" })).toMatchObject({
+    items: [],
+    total: 0,
+    tab: "archive",
+  });
 });
 
-it("limits the feed to the latest thirty items", () => {
-  for (let index = 0; index < 35; index++) addEvent("login", loginTime + index, { userId: String(index) });
+it("pages twenty records per tab and clamps the page number", () => {
+  for (let index = 0; index < 45; index++) {
+    addEvent("login", loginTime + index, { userId: String(index) });
+  }
 
-  const feed = notificationFeed({ key: "900", isAdmin: true });
+  const first = notificationFeed({ key: "900", isAdmin: true }, { page: 1 });
+  expect(first.pages).toBe(3);
+  expect(first.total).toBe(45);
+  expect(first.items).toHaveLength(20);
 
-  expect(feed.items).toHaveLength(30);
-  expect(feed.unread).toBe(30);
-  expect(feed.items[0].unread).toBe(true);
+  const third = notificationFeed({ key: "900", isAdmin: true }, { page: 3 });
+  expect(third.page).toBe(3);
+  expect(third.items).toHaveLength(5);
+
+  expect(notificationFeed({ key: "900", isAdmin: true }, { page: 99 }).page).toBe(3);
+  expect(notificationFeed({ key: "900", isAdmin: true }, { page: 0 }).page).toBe(1);
+  expect(notificationFeed({ key: "900", isAdmin: true }, { page: Number.NaN }).page).toBe(1);
 });
 
 it("formats timestamps in the company timezone", () => {

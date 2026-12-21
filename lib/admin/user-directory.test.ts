@@ -5,7 +5,10 @@ import {
   blockUser,
   isUserBlocked,
   listPortalUsers,
+  pagePortalUsers,
   unblockUser,
+  userKey,
+  type PortalUser,
 } from "@/lib/admin/user-directory";
 import { getDocsDb, resetDocsDbForTests } from "@/lib/docs/db";
 import { userGetSelect } from "@/lib/bitrix-user";
@@ -73,8 +76,7 @@ function adminSession(overrides: Partial<SessionInput> = {}) {
 }
 
 function directoryResponse(users: Record<string, unknown>[], start = "0") {
-  const fields = String(start);
-  return Response.json({ result: fields === "0" ? users : [], total: users.length });
+  return Response.json({ result: start === "0" ? users : [], total: users.length });
 }
 
 it("lists every active directory user once and merges local visits", async () => {
@@ -88,7 +90,7 @@ it("lists every active directory user once and merges local visits", async () =>
     photo: "https://example.org/old.jpg",
   });
 
-  const pageOne = Array.from({ length: 49 }, (_, index) => ({
+  const pageOne: Record<string, unknown>[] = Array.from({ length: 49 }, (_, index) => ({
     ID: String(100 + index),
     NAME: "Сотрудник",
     LAST_NAME: `Номер ${index}`,
@@ -133,6 +135,7 @@ it("lists every active directory user once and merges local visits", async () =>
   expect(self[0].name).toBe("Иван Иванов");
   expect(self[0].lastSeenAt).toBe(lastSeen);
   expect(self[0].isAdmin).toBe(false);
+  expect(self[0].blocked).toBe(false);
   expect(self[0].photo).toBe("https://cdn.example.org/ivan.jpg");
 
   expect(users.find((user) => user.userId === "100")?.photo).toBe(
@@ -144,19 +147,100 @@ it("lists every active directory user once and merges local visits", async () =>
   expect(users.some((user) => user.name === "Без идентификатора")).toBe(false);
 });
 
-it("marks the local admin and keeps visitors that left the directory", async () => {
+it("shows an access state only from access_blocks", async () => {
   adminSession();
-  createSession({ id: "b".repeat(64), userId: "1", isAdmin: true, name: "Иван Петров" });
-  createSession({ id: "c".repeat(64), userId: "2", name: "Пётр Сидоров" });
+  createSession({ id: "b".repeat(64), userId: "1", name: "Иван Петров" });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json({
+        result: [
+          { ID: "1", NAME: "Иван", LAST_NAME: "Петров", USER_TYPE: "employee" },
+          { ID: "2", NAME: "Пётр", LAST_NAME: "Сидоров", USER_TYPE: "employee" },
+        ],
+      }),
+    ),
+  );
 
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ result: [{ ID: "1", NAME: "Иван", LAST_NAME: "Петров", USER_TYPE: "employee" }] })));
+  // No block rows at all: everyone is open, including those who never signed in.
+  const open = await listPortalUsers();
+  expect(open.users.filter((user) => user.userId !== "900").map((user) => [user.name, user.blocked])).toEqual([
+    ["Иван Петров", false],
+    ["Пётр Сидоров", false],
+  ]);
+
+  blockUser("2", "Пётр Сидоров", "900");
+  const closed = await listPortalUsers();
+  expect(closed.users.find((user) => user.userId === "1")?.blocked).toBe(false);
+  expect(closed.users.find((user) => user.userId === "2")?.blocked).toBe(true);
+});
+
+it("compares access keys as text on both sides", () => {
+  const info = vi.spyOn(console, "info").mockImplementation(() => {});
+  getDocsDb()
+    .prepare("INSERT INTO access_blocks (userId, blockedAt, blockedBy) VALUES (?, ?, ?)")
+    .run(" 7 ", Date.now(), "900");
+
+  expect(userKey(7)).toBe("7");
+  expect(userKey(undefined)).toBe("");
+  expect(isUserBlocked("7")).toBe(true);
+  expect(isUserBlocked(" 7 " as string)).toBe(true);
+  expect(isUserBlocked(7 as unknown as string)).toBe(true);
+  expect(isUserBlocked("8")).toBe(false);
+
+  blockUser(" 9 " as string, "Иван Петров", "900");
+  expect(
+    getDocsDb().prepare("SELECT userId FROM access_blocks WHERE userId = '9'").get(),
+  ).toEqual({ userId: "9" });
+  unblockUser(9 as unknown as string);
+  expect(isUserBlocked("9")).toBe(false);
+  expect(info).toHaveBeenCalledWith("access.unblock", { userId: "9" });
+});
+
+it("never lists a directory row without a name", async () => {
+  adminSession();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json({
+        result: [
+          { ID: "5", USER_TYPE: "employee", PERSONAL_PHOTO: "" },
+          { ID: "6", NAME: "  ", LAST_NAME: "", LOGIN: "", USER_TYPE: "employee" },
+          { ID: "1", NAME: "Иван", LAST_NAME: "Петров", USER_TYPE: "employee" },
+        ],
+      }),
+    ),
+  );
 
   const { users } = await listPortalUsers();
 
-  expect(users).toHaveLength(3);
-  expect(users.find((user) => user.userId === "1")?.isAdmin).toBe(true);
-  expect(users.find((user) => user.userId === "2")?.name).toBe("Пётр Сидоров");
-  expect(users.map((user) => user.name)).toEqual(["Админ Портал", "Иван Петров", "Пётр Сидоров"]);
+  expect(users.filter((user) => user.userId !== "900").map((user) => user.name)).toEqual(["Иван Петров"]);
+});
+
+it("marks only the viewer as an admin", async () => {
+  adminSession();
+  createSession({ id: "b".repeat(64), userId: "1", isAdmin: true, name: "Иван Петров" });
+
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json({
+        result: [
+          { ID: "1", NAME: "Иван", LAST_NAME: "Петров", USER_TYPE: "employee" },
+          { ID: "2", NAME: "Пётр", LAST_NAME: "Сидоров", USER_TYPE: "employee" },
+        ],
+      }),
+    ),
+  );
+
+  const { users } = await listPortalUsers({ userId: "2", isAdmin: true });
+
+  // Only employees from the directory: the admin password session (900) is not staff.
+  expect(users.map((user) => user.name)).toEqual(["Иван Петров", "Пётр Сидоров"]);
+  // A stored admin flag of another colleague does not survive: only the viewer is verified.
+  expect(users.find((user) => user.userId === "1")?.isAdmin).toBe(false);
+  expect(users.find((user) => user.userId === "2")?.isAdmin).toBe(true);
+  expect(users.some((user) => user.userId === "900")).toBe(false);
 });
 
 it("falls back to the local sessions when no admin token is available", async () => {
@@ -226,7 +310,10 @@ it("blocks a user, revokes sessions and unblocks again", async () => {
       .get(),
   ).toEqual({ kind: "access.block", userId: "1", userName: "Иван Петров" });
 
-  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ result: [{ ID: "1", NAME: "Иван", LAST_NAME: "Петров", USER_TYPE: "employee" }] })));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ result: [{ ID: "1", NAME: "Иван", LAST_NAME: "Петров", USER_TYPE: "employee" }] })),
+  );
   const blocked = await listPortalUsers();
   expect(blocked.users.find((user) => user.userId === "1")?.blocked).toBe(true);
 
@@ -252,4 +339,52 @@ it("re-blocking keeps a single block row", () => {
     .prepare("SELECT userId, blocked_name FROM access_blocks")
     .all() as { userId: string; blocked_name: string }[];
   expect(rows).toEqual([{ userId: "1", blocked_name: "Иван Иванов" }]);
+});
+
+function directory(count: number): PortalUser[] {
+  return Array.from({ length: count }, (_, index) => ({
+    userId: String(index + 1),
+    name: `Сотрудник ${index + 1}`,
+    photo: null,
+    isAdmin: false,
+    lastSeenAt: null,
+    blocked: false,
+  }));
+}
+
+it("pages the directory twenty rows at a time and clamps page bounds", () => {
+  const users = directory(47);
+
+  const first = pagePortalUsers(users);
+  expect(first.page).toBe(1);
+  expect(first.pages).toBe(3);
+  expect(first.total).toBe(47);
+  expect(first.rows.map((user) => user.userId)).toEqual(
+    users.slice(0, 20).map((user) => user.userId),
+  );
+
+  const last = pagePortalUsers(users, { page: 3 });
+  expect(last.page).toBe(3);
+  expect(last.rows).toHaveLength(7);
+
+  expect(pagePortalUsers(users, { page: 99 }).page).toBe(3);
+  expect(pagePortalUsers(users, { page: 0 }).page).toBe(1);
+  expect(pagePortalUsers(users, { page: Number.NaN }).page).toBe(1);
+});
+
+it("searches by name on the server and starts again from the first page", () => {
+  const users: PortalUser[] = [
+    { ...directory(1)[0], userId: "1", name: "Иван Петров" },
+    { ...directory(1)[0], userId: "2", name: "Пётр Сидоров" },
+    { ...directory(1)[0], userId: "3", name: "Иван Иванов" },
+  ];
+
+  const found = pagePortalUsers(users, { q: "ИВАН" });
+  expect(found.total).toBe(2);
+  expect(found.rows.map((user) => user.name)).toEqual(["Иван Петров", "Иван Иванов"]);
+  expect(found.pages).toBe(1);
+
+  // A stale page number never hides the search results.
+  expect(pagePortalUsers(users, { q: "иван", page: 5 }).page).toBe(1);
+  expect(pagePortalUsers(users, { q: "  ", page: 2 }).total).toBe(3);
 });

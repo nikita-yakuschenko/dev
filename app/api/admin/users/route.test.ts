@@ -15,7 +15,6 @@ import { session, sign } from "@/lib/session";
 
 vi.stubEnv("DOCS_DB_PATH", "./data/admin-users-route-test.sqlite");
 vi.stubEnv("SESSION_SECRET", "s".repeat(32));
-vi.stubEnv("PORTAL_URL", "https://example.org");
 
 afterAll(() => {
   vi.unstubAllEnvs();
@@ -47,33 +46,28 @@ function formRequest(fields: Record<string, string>) {
   return new Request("https://example.org/api/admin/users", {
     method: "POST",
     body: new URLSearchParams(fields),
+    headers: { accept: "application/json" },
   });
 }
 
-it("sends guests and non-admins away", async () => {
-  await expect(POST(formRequest({ action: "block", userId: "1" }))).rejects.toThrow(
-    "NEXT_REDIRECT:/admin/login",
-  );
+it("refuses guests and non-admins", async () => {
+  expect((await POST(formRequest({ action: "block", userId: "1" }))).status).toBe(403);
 
   cookiesMap.set(session, createSession("b".repeat(64), "1"));
-  await expect(POST(formRequest({ action: "block", userId: "2" }))).rejects.toThrow(
-    "NEXT_REDIRECT:/api/1c-upp",
-  );
+  expect((await POST(formRequest({ action: "block", userId: "2" }))).status).toBe(403);
   expect(getDocsDb().prepare("SELECT COUNT(*) as count FROM access_blocks").get()).toEqual({
     count: 0,
   });
 });
 
-it("blocks a user, revokes the sessions and returns to the users page", async () => {
+it("blocks a user, revokes the sessions and answers with the new state", async () => {
   cookiesMap.set(session, createSession("a".repeat(64), "900", true));
   createSession("c".repeat(64), "1");
 
-  const res = await POST(
-    formRequest({ action: "block", userId: "1", name: "Иван Петров" }),
-  );
+  const res = await POST(formRequest({ action: "block", userId: "1", name: "Иван Петров" }));
 
-  expect(res.status).toBe(303);
-  expect(res.headers.get("location")).toBe("https://example.org/admin/users");
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ ok: true, userId: "1", blocked: true });
   expect(
     getDocsDb().prepare("SELECT userId, blockedBy FROM access_blocks").all(),
   ).toEqual([{ userId: "1", blockedBy: "900" }]);
@@ -84,13 +78,12 @@ it("blocks a user, revokes the sessions and returns to the users page", async ()
 });
 
 it("refuses to let an admin close their own access", async () => {
-  const value = createSession("a".repeat(64), "900", true);
-  cookiesMap.set(session, value);
+  cookiesMap.set(session, createSession("a".repeat(64), "900", true));
 
   const res = await POST(formRequest({ action: "block", userId: "900" }));
 
-  expect(res.status).toBe(303);
-  expect(res.headers.get("location")).toBe("https://example.org/admin/users?error=self");
+  expect(res.status).toBe(409);
+  expect(await res.json()).toMatchObject({ ok: false, error: "self" });
   expect(
     getDocsDb().prepare("SELECT COUNT(*) as count FROM access_blocks").get(),
   ).toEqual({ count: 0 });
@@ -100,18 +93,24 @@ it("refuses to let an admin close their own access", async () => {
   expect(own.revokedAt).toBeNull();
 });
 
-it("returns access and falls back for an unknown user id", async () => {
+it("returns access and refuses an unknown user id or action", async () => {
   cookiesMap.set(session, createSession("a".repeat(64), "900", true));
   getDocsDb()
     .prepare("INSERT INTO access_blocks (userId, blockedAt, blockedBy) VALUES (?, ?, ?)")
     .run("1", Date.now(), "900");
 
   const res = await POST(formRequest({ action: "unblock", userId: "1" }));
-  expect(res.headers.get("location")).toBe("https://example.org/admin/users");
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ ok: true, userId: "1", blocked: false });
   expect(
     getDocsDb().prepare("SELECT COUNT(*) as count FROM access_blocks").get(),
   ).toEqual({ count: 0 });
 
   const invalid = await POST(formRequest({ action: "block", userId: "" }));
-  expect(invalid.headers.get("location")).toBe("https://example.org/admin/users?error=user");
+  expect(invalid.status).toBe(400);
+  expect(await invalid.json()).toMatchObject({ ok: false, error: "user" });
+
+  const action = await POST(formRequest({ action: "drop", userId: "1" }));
+  expect(action.status).toBe(400);
+  expect(await action.json()).toMatchObject({ ok: false, error: "action" });
 });

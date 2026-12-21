@@ -1,5 +1,6 @@
 import { checkUserAdmin, rememberSessionRole } from "@/lib/admin/roles";
 import { loginPath, nextCookie } from "@/lib/login-path";
+import { publicUrl } from "@/lib/public-url";
 import { NextRequest, NextResponse } from "next/server";
 import { consume, issue, options, session, stateCookie, ttl } from "@/lib/session";
 
@@ -36,7 +37,7 @@ export async function GET(req: NextRequest) {
   const code = params.get("code");
   const domain = process.env.B24_DOMAIN;
   function denied(error: "state" | "oauth" | "not_employee") {
-    const res = NextResponse.redirect(new URL("/login?error=" + error, req.url), 303);
+    const res = NextResponse.redirect(publicUrl("/login?error=" + error, req), 303);
     res.headers.set("Cache-Control", "no-store");
     return res;
   }
@@ -86,7 +87,7 @@ export async function GET(req: NextRequest) {
       name: displayName(account as Record<string, unknown>, `Пользователь ${id}`),
       photo: photoUrl((account as Record<string, unknown>).PERSONAL_PHOTO, domain),
     });
-    const res = NextResponse.redirect(new URL(path, req.url), 302);
+    const res = NextResponse.redirect(publicUrl(path, req), 302);
     res.headers.set("Cache-Control", "no-store");
     res.cookies.set(nextCookie, "", {...options, maxAge:0});
     res.cookies.set(session, value, {...options, maxAge:ttl});

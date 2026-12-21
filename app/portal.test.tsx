@@ -25,10 +25,42 @@ describe("portal shell and pages", () => {
       "/api/1c-upp",
     );
     expect(screen.queryByRole("link", { name: "Все API" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Редактор" })).not.toBeInTheDocument();
     const logout = screen.getByRole("button", { name: "Выйти" });
     expect(logout).toHaveAttribute("type", "submit");
     expect(logout.closest("form")).toHaveAttribute("action", "/auth/logout");
     expect(logout.closest("form")).toHaveAttribute("method", "post");
+  });
+
+  it("shows the editor link only for admins and renders the Bitrix24 profile", () => {
+    const { rerender } = render(<AppSidebar />);
+    expect(screen.queryByRole("link", { name: "Редактор" })).not.toBeInTheDocument();
+
+    rerender(
+      <AppSidebar
+        canEdit
+        userName="Иван Петров"
+        userPhoto="https://example.org/photo.jpg"
+      />,
+    );
+
+    expect(screen.getByRole("link", { name: "Редактор" })).toHaveAttribute(
+      "href",
+      "/admin/docs",
+    );
+    expect(screen.getByText("Иван Петров")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Выйти" })).toBeInTheDocument();
+  });
+
+  it("hides the header editor action from non-admins", () => {
+    const { rerender } = render(<SiteHeader />);
+    expect(screen.queryByRole("link", { name: "Редактор" })).not.toBeInTheDocument();
+
+    rerender(<SiteHeader canEdit />);
+    expect(screen.getByRole("link", { name: "Редактор" })).toHaveAttribute(
+      "href",
+      "/admin/docs",
+    );
   });
 
   it("renders the sticky header with status and action", async () => {
@@ -44,7 +76,7 @@ describe("portal shell and pages", () => {
       }),
     );
 
-    render(<SiteHeader />);
+    render(<SiteHeader canEdit />);
 
     expect(await screen.findByText("MCP online")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Поиск по документации" })).toBeInTheDocument();
@@ -68,8 +100,8 @@ describe("portal shell and pages", () => {
     expect(screen.getByRole("heading", { name: "Inner portal content" })).toBeInTheDocument();
   });
 
-  it("renders the home page with hero and portal cards", () => {
-    render(<HomePage />);
+  it("renders the home page with hero and portal cards", async () => {
+    render(await HomePage());
 
     expect(
       screen.getByRole("heading", {
@@ -85,8 +117,8 @@ describe("portal shell and pages", () => {
     expect(screen.getByText("Окружения и стенды")).toBeInTheDocument();
   });
 
-  it("renders the API catalog page", () => {
-    render(<ApiCatalogPage />);
+  it("renders the API catalog page", async () => {
+    render(await ApiCatalogPage());
 
     expect(
       screen.getByRole("heading", { name: /API для разработки продуктов/i }),
@@ -99,11 +131,11 @@ describe("portal shell and pages", () => {
     expect(screen.getByText("Changelog")).toBeInTheDocument();
   });
 
-  it("renders the 1C UPP docs layout and local docs navigation", () => {
+  it("renders the 1C UPP docs layout and local docs navigation", async () => {
     render(
-      <UppApiLayout>
-        <h1>Документация метода</h1>
-      </UppApiLayout>,
+      await UppApiLayout({
+        children: <h1>Документация метода</h1>,
+      }),
     );
 
     expect(screen.getByRole("link", { name: "Каталог API" })).toBeInTheDocument();

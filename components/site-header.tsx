@@ -5,7 +5,7 @@ import { IconEdit } from "@tabler/icons-react";
 import { McpStatusIndicator } from "@/components/mcp-status-indicator";
 import { Button } from "@/components/ui/button";
 
-export function SiteHeader() {
+export function SiteHeader({ canEdit = false }: { canEdit?: boolean }) {
   return (
     <header className="sticky top-0 z-30 border-b border-border/80 bg-background/90 backdrop-blur-xl">
       <div className="relative flex h-16 items-center px-4 sm:px-6">
@@ -20,12 +20,14 @@ export function SiteHeader() {
         </div>
 
         <div className="z-10 ml-auto flex shrink-0 items-center">
-          <Button asChild variant="outline" size="sm">
-            <Link href="/admin/docs">
-              <IconEdit className="size-4" />
-              Редактор
-            </Link>
-          </Button>
+          {canEdit ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href="/admin/docs">
+                <IconEdit className="size-4" />
+                Редактор
+              </Link>
+            </Button>
+          ) : null}
         </div>
       </div>
     </header>

@@ -1,12 +1,24 @@
 import { AppSidebar } from "@/components/app-sidebar";
 import { SiteHeader } from "@/components/site-header";
 
-export function PortalShell({ children }: { children: React.ReactNode }) {
+type PortalShellProps = {
+  children: React.ReactNode;
+  canEdit?: boolean;
+  userName?: string | null;
+  userPhoto?: string | null;
+};
+
+export function PortalShell({
+  children,
+  canEdit = false,
+  userName = null,
+  userPhoto = null,
+}: PortalShellProps) {
   return (
     <div data-testid="portal-shell" className="h-svh overflow-hidden lg:grid lg:grid-cols-[18rem_1fr]">
-      <AppSidebar />
+      <AppSidebar canEdit={canEdit} userName={userName} userPhoto={userPhoto} />
       <div className="flex h-svh min-w-0 flex-col overflow-hidden">
-        <SiteHeader />
+        <SiteHeader canEdit={canEdit} />
         <main className="min-h-0 flex-1 overflow-y-auto">
           <div className="w-full px-4 py-4 sm:px-6 lg:px-8">{children}</div>
         </main>

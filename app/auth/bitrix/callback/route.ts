@@ -1,3 +1,4 @@
+import { checkUserAdmin, rememberSessionRole } from "@/lib/admin/roles";
 import { loginPath, nextCookie } from "@/lib/login-path";
 import { NextRequest, NextResponse } from "next/server";
 import { consume, issue, options, session, stateCookie, ttl } from "@/lib/session";
@@ -7,6 +8,27 @@ async function post(url: string, fields: Record<string,string>) {
     redirect:"error", cache:"no-store", signal:AbortSignal.timeout(10000)});
   if (!res.ok) throw new Error("OAuth request failed");
   return res.json();
+}
+
+function photoUrl(value: unknown, domain: string) {
+  const raw = typeof value === "string"
+    ? value
+    : value && typeof value === "object" && "url" in value
+      ? String((value as {url?: unknown}).url ?? "")
+      : "";
+  if (!raw) return null;
+  if (/^https?:\/\//.test(raw)) return raw;
+  if (raw.startsWith("/")) return `https://${domain}${raw}`;
+  return null;
+}
+
+function displayName(user: Record<string, unknown>, fallback: string) {
+  const name = [user.NAME, user.SECOND_NAME, user.LAST_NAME]
+    .filter((part): part is string => typeof part === "string" && part.trim() !== "")
+    .join(" ")
+    .trim();
+  if (name) return name;
+  return typeof user.LOGIN === "string" && user.LOGIN.trim() ? user.LOGIN : fallback;
 }
 
 export async function GET(req: NextRequest) {
@@ -36,16 +58,38 @@ export async function GET(req: NextRequest) {
     if (user?.ACTIVE !== true || !/^[1-9]\d*$/.test(user.ID)) return denied("oauth");
     // user.current omits USER_TYPE. Check the same account in the directory.
     const id = String(user.ID);
-    const {result} = await post(base + "user.get.json", {auth, "FILTER[ID]":id});
+    const {result} = await post(base + "user.get.json", {
+      auth,
+      "FILTER[ID]": id,
+      "select[0]": "NAME",
+      "select[1]": "SECOND_NAME",
+      "select[2]": "LAST_NAME",
+      "select[3]": "LOGIN",
+      "select[4]": "PERSONAL_PHOTO",
+      IMAGE_RESIZE: "medium",
+    });
     const account = Array.isArray(result) && result.find(u => String(u.ID) === id);
     if (account?.ACTIVE !== true) return denied("oauth");
     if (account.USER_TYPE !== "employee") return denied("not_employee");
 
+    // Bitrix24 admins may edit documentation. Scope failures degrade to non-admin.
+    let isAdmin = false;
+    try {
+      isAdmin = (await checkUserAdmin(domain, auth)).isAdmin;
+    } catch (error) {
+      console.warn("b24.admin.check", { reason: error instanceof Error ? error.name : "unknown" });
+    }
+
     const path = loginPath(req.cookies.get(nextCookie)?.value);
+    const value = issue(id, domain, req.headers);
+    rememberSessionRole(value, isAdmin, auth, {
+      name: displayName(account as Record<string, unknown>, `Пользователь ${id}`),
+      photo: photoUrl((account as Record<string, unknown>).PERSONAL_PHOTO, domain),
+    });
     const res = NextResponse.redirect(new URL(path, req.url), 302);
     res.headers.set("Cache-Control", "no-store");
     res.cookies.set(nextCookie, "", {...options, maxAge:0});
-    res.cookies.set(session, issue(id, domain, req.headers), {...options, maxAge:ttl});
+    res.cookies.set(session, value, {...options, maxAge:ttl});
     res.cookies.set(stateCookie, "", {...options, maxAge:0});
     return res;
   } catch {

@@ -29,7 +29,9 @@ export function getDocsDb() {
     CREATE TABLE IF NOT EXISTS sessions (
       id TEXT PRIMARY KEY, userId TEXT NOT NULL, b24Domain TEXT NOT NULL,
       createdAt INTEGER NOT NULL, expiresAt INTEGER NOT NULL, lastSeenAt INTEGER NOT NULL,
-      ip TEXT, userAgent TEXT, revokedAt INTEGER
+      ip TEXT, userAgent TEXT, revokedAt INTEGER,
+      is_admin INTEGER NOT NULL DEFAULT 0, admin_checked_at INTEGER NOT NULL DEFAULT 0,
+      access_token TEXT, user_name TEXT, user_photo TEXT
     );
     CREATE TABLE IF NOT EXISTS docs_pages (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -43,6 +45,7 @@ export function getDocsDb() {
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
   `);
+  migrateSessions(database);
 
   seedInitialDocs(database);
 
@@ -52,6 +55,25 @@ export function getDocsDb() {
 export function resetDocsDbForTests() {
   database?.close();
   database = null;
+}
+
+function migrateSessions(db: Database.Database) {
+  const columns = new Set(
+    (db.prepare("PRAGMA table_info(sessions)").all() as { name: string }[]).map((column) => column.name),
+  );
+  const additions: [string, string][] = [
+    ["is_admin", "INTEGER NOT NULL DEFAULT 0"],
+    ["admin_checked_at", "INTEGER NOT NULL DEFAULT 0"],
+    ["access_token", "TEXT"],
+    ["user_name", "TEXT"],
+    ["user_photo", "TEXT"],
+  ];
+
+  for (const [name, definition] of additions) {
+    if (!columns.has(name)) {
+      db.exec(`ALTER TABLE sessions ADD COLUMN ${name} ${definition}`);
+    }
+  }
 }
 
 function seedInitialDocs(db: Database.Database) {

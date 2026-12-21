@@ -19,6 +19,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { portalViewer } from "@/lib/admin/auth";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 import { absoluteUrl } from "@/lib/seo/site";
 
@@ -54,9 +55,10 @@ const portalCards = [
   },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const viewer = await portalViewer();
   return (
-    <PortalShell>
+    <PortalShell canEdit={viewer.canEdit} userName={viewer.name} userPhoto={viewer.photo}>
       <JsonLd
         data={{
           "@context": "https://schema.org",

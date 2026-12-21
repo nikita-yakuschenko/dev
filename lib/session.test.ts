@@ -85,14 +85,18 @@ it.each([
       domain:"oauth.bitrix.info", access_token:"token", client_endpoint:`https://${domain}/rest/`,
     }))
     .mockResolvedValueOnce(Response.json({result:user}))
-    .mockResolvedValueOnce(Response.json({result:[{...user, USER_TYPE:type}]}));
+    .mockResolvedValueOnce(Response.json({result:[{...user, USER_TYPE:type}]}))
+    .mockResolvedValueOnce(Response.json({result:true}));
   vi.stubGlobal("fetch", fetchMock);
   expectDenied(await callback(request(path)), "state");
   const res = await callback(req);
   expectDenied(await callback(req), "state");
   if (type === "inactive") return expectDenied(res, "oauth");
-  expect(fetchMock).toHaveBeenCalledTimes(3);
-  if (type === "extranet") return expectDenied(res, "not_employee");
+  if (type === "extranet") {
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    return expectDenied(res, "not_employee");
+  }
+  expect(fetchMock).toHaveBeenCalledTimes(4);
   expect(res.headers.get("location")).toBe("https://example.org" + destination);
   expect(res.status).toBe(302);
   const cookie = session + "=" + res.cookies.get(session)!.value;

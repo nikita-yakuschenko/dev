@@ -63,6 +63,40 @@ describe("portal shell and pages", () => {
     );
   });
 
+  it("renders exactly one logout per viewport with the mobile header variant", () => {
+    render(<PortalShell userName="Иван Петров" />);
+
+    const buttons = screen.getAllByRole("button", { name: "Выйти" });
+    expect(buttons).toHaveLength(2);
+
+    const mobile = buttons
+      .map((button) => button.closest("form"))
+      .find((form) => form?.parentElement?.classList.contains("lg:hidden"));
+    const desktop = buttons
+      .map((button) => button.closest("form"))
+      .find((form) => form?.closest("aside"));
+
+    expect(mobile).toBeDefined();
+    expect(mobile).toHaveAttribute("action", "/auth/logout");
+    expect(mobile).toHaveAttribute("method", "post");
+    expect(desktop).toBeDefined();
+    expect(desktop).toHaveAttribute("action", "/auth/logout");
+    expect(desktop?.closest("aside")).toHaveClass("hidden", "lg:block");
+  });
+
+  it("shows the Bitrix24 user and logout in the mobile header", () => {
+    const { rerender } = render(<SiteHeader userName="Иван Петров" />);
+
+    const logout = screen.getByRole("button", { name: "Выйти" });
+    expect(screen.getByText("Иван Петров")).toBeInTheDocument();
+    expect(logout.closest("form")).toHaveAttribute("action", "/auth/logout");
+    expect(logout.closest("form")).toHaveAttribute("method", "post");
+    expect(logout.closest("form")?.parentElement).toHaveClass("lg:hidden");
+
+    rerender(<SiteHeader />);
+    expect(screen.queryByRole("button", { name: "Выйти" })).not.toBeInTheDocument();
+  });
+
   it("renders the sticky header with status and action", async () => {
     vi.stubGlobal(
       "fetch",

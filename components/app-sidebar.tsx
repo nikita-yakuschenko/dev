@@ -9,22 +9,13 @@ import {
   IconPlugConnected,
 } from "@tabler/icons-react";
 
-import { cn } from "@/lib/utils";
+import { cn, userInitials } from "@/lib/utils";
 
 type SidebarProps = {
   canEdit?: boolean;
   userName?: string | null;
   userPhoto?: string | null;
 };
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-}
 
 export function AppSidebar({ canEdit = false, userName = null, userPhoto = null }: SidebarProps) {
   return (
@@ -106,7 +97,7 @@ export function AppSidebar({ canEdit = false, userName = null, userPhoto = null 
                 aria-hidden
                 className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-xs font-semibold text-sidebar-accent-foreground"
               >
-                {initials(userName ?? "")}
+                {userInitials(userName ?? "")}
               </span>
             )}
             <span className="min-w-0 flex-1 truncate text-sm font-medium text-sidebar-foreground">

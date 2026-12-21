@@ -39,7 +39,7 @@ function newDocRequest() {
     method: "POST",
     body: JSON.stringify({
       title: "Тестовая страница",
-      slug: "admin-route-test",
+      slug: `admin-route-test-${Date.now()}`,
       section: "1c-upp",
       navTitle: "Тест",
       order: 999,

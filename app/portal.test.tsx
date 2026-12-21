@@ -25,6 +25,10 @@ describe("portal shell and pages", () => {
       "/api/1c-upp",
     );
     expect(screen.queryByRole("link", { name: "Все API" })).not.toBeInTheDocument();
+    const logout = screen.getByRole("button", { name: "Выйти" });
+    expect(logout).toHaveAttribute("type", "submit");
+    expect(logout.closest("form")).toHaveAttribute("action", "/auth/logout");
+    expect(logout.closest("form")).toHaveAttribute("method", "post");
   });
 
   it("renders the sticky header with status and action", async () => {

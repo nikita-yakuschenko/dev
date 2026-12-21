@@ -4,6 +4,7 @@ import {
   IconBraces,
   IconChevronDown,
   IconGauge,
+  IconLogout,
   IconPlugConnected,
 } from "@tabler/icons-react";
 
@@ -62,6 +63,19 @@ export function AppSidebar() {
             </div>
           </details>
         </nav>
+
+        <form action="/auth/logout" method="post" className="border-t border-sidebar-border pt-4">
+          <button
+            type="submit"
+            className={cn(
+              "group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-sidebar-foreground/72 transition",
+              "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+            )}
+          >
+            <IconLogout className="size-4 text-sidebar-foreground/50 transition group-hover:text-primary" />
+            <span className="flex-1 text-left">Выйти</span>
+          </button>
+        </form>
       </div>
     </aside>
   );

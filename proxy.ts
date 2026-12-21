@@ -5,7 +5,7 @@ import { check, session, options, ttl } from "@/lib/session";
 export function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
   if (/^\/(auth|_next|assets)\//.test(path) ||
-    ["/api/health", "/favicon.ico", "/admin/login", "/api/admin/login"].includes(path))
+    ["/login", "/api/health", "/favicon.ico", "/admin/login", "/api/admin/login"].includes(path))
     return NextResponse.next();
 
   const admin = req.cookies.get(ADMIN_SESSION_COOKIE)?.value;
@@ -23,5 +23,7 @@ export function proxy(req: NextRequest) {
   if (api || req.method !== "GET" || req.headers.get("accept")?.includes("json"))
     return NextResponse.json({error: "Unauthorized"}, {status: 401});
   // Absolute Location: in Next 16 a relative one crashes the proxy adapter with ERR_INVALID_URL.
-  return NextResponse.redirect(new URL("/auth/bitrix", req.url), 302);
+  const login = new URL("/login", req.url);
+  if (path !== "/") login.searchParams.set("next", path);
+  return NextResponse.redirect(login, 302);
 }

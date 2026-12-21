@@ -5,6 +5,9 @@ import { GET as login } from "@/app/auth/bitrix/route";
 import { GET as callback } from "@/app/auth/bitrix/callback/route";
 import { GET as logout } from "@/app/auth/logout/route";
 import { proxy } from "@/proxy";
+import { renderToStaticMarkup } from "react-dom/server";
+import LoginPage from "@/app/login/page";
+import { nextCookie } from "./login-path";
 import { resetDocsDbForTests } from "./docs/db";
 import { session, stateCookie, ttl } from "./session";
 
@@ -27,20 +30,56 @@ function request(path: string, cookie = "") {
   return new NextRequest("https://example.org" + path, {headers:{cookie}});
 }
 
+function expectDenied(res: Response, error: string) {
+  expect(res.status).toBe(303);
+  expect(res.headers.get("location")).toBe("https://example.org/login?error=" + error);
+}
+
+it("renders the public login without external destinations", async () => {
+  expect(proxy(request("/login")).status).toBe(200);
+  const html = renderToStaticMarkup(await LoginPage({searchParams: Promise.resolve({next:"https://other.example"})}));
+  expect(html).toContain('href="/auth/bitrix"');
+  expect(html).toContain("Войти через Битрикс24");
+  expect(html).not.toContain('role="alert"');
+});
+
+it.each([
+  ["not_employee", "Доступ только для сотрудников компании"],
+  ["state", "Сессия входа истекла, попробуйте снова"],
+  ["oauth", "Не удалось войти, попробуйте снова"],
+  ["unknown-message", "Не удалось войти, попробуйте снова"],
+])("renders safe feedback for %s", async (error, message) => {
+  const html = renderToStaticMarkup(await LoginPage({searchParams: Promise.resolve({error})}));
+  expect(html).toContain(message);
+  expect(html).not.toContain("unknown-message");
+});
+
 it("protects pages and JSON while keeping login and health public", () => {
   for (const path of ["/", "/api", "/api/1c-upp/orders", "/admin/docs"])
     expect(proxy(request(path)).status).toBe(302);
-  expect(proxy(request("/api/docs/search")).status).toBe(401);
+  expect(proxy(request("/api/1c-upp/orders")).headers.get("location"))
+    .toBe("https://example.org/login?next=%2Fapi%2F1c-upp%2Forders");
+  const api = proxy(request("/api/docs/search"));
+  expect(api.status).toBe(401);
+  expect(api.headers.get("content-type")).toContain("application/json");
   for (const path of ["/api/health", "/admin/login", "/auth/bitrix"])
     expect(proxy(request(path)).status).toBe(200);
 });
 
-it.each(["employee", "extranet"])("checks state and %s membership", async type => {
+it.each([
+  ["employee", "/api/1c-upp/orders", "/api/1c-upp/orders"],
+  ["employee", "https://other.example", "/"],
+  ["employee", "//other.example", "/"],
+  ["extranet", "/", "/"],
+  ["inactive", "/", "/"],
+])("checks %s membership and next %s", async (type, next, destination) => {
   vi.useFakeTimers({toFake:["Date"]});
-  const state = login().cookies.get(stateCookie)!.value;
+  const start = login(request("/auth/bitrix?next=" + encodeURIComponent(next)));
+  const state = start.cookies.get(stateCookie)!.value;
+  expect(start.cookies.get(nextCookie)?.value).toBe(destination);
   const path = "/auth/bitrix/callback?code=test&state=" + state;
-  const req = request(path, stateCookie + "=" + state);
-  const user = {ID:"1", ACTIVE:true};
+  const req = request(path, stateCookie + "=" + state + "; " + nextCookie + "=" + next);
+  const user = {ID:"1", ACTIVE:type !== "inactive"};
   const fetchMock = vi.fn()
     .mockResolvedValueOnce(Response.json({
       domain:"oauth.bitrix.info", access_token:"token", client_endpoint:`https://${domain}/rest/`,
@@ -48,11 +87,13 @@ it.each(["employee", "extranet"])("checks state and %s membership", async type =
     .mockResolvedValueOnce(Response.json({result:user}))
     .mockResolvedValueOnce(Response.json({result:[{...user, USER_TYPE:type}]}));
   vi.stubGlobal("fetch", fetchMock);
-  expect((await callback(request(path))).status).toBe(403);
+  expectDenied(await callback(request(path)), "state");
   const res = await callback(req);
-  expect((await callback(req)).status).toBe(403);
+  expectDenied(await callback(req), "state");
+  if (type === "inactive") return expectDenied(res, "oauth");
   expect(fetchMock).toHaveBeenCalledTimes(3);
-  if (type === "extranet") return expect(res.status).toBe(403);
+  if (type === "extranet") return expectDenied(res, "not_employee");
+  expect(res.headers.get("location")).toBe("https://example.org" + destination);
   expect(res.status).toBe(302);
   const cookie = session + "=" + res.cookies.get(session)!.value;
   expect(proxy(request("/", cookie + "a")).status).toBe(302);
@@ -65,18 +106,24 @@ it.each(["employee", "extranet"])("checks state and %s membership", async type =
   vi.useRealTimers();
 });
 
+it("hides token exchange failures", async () => {
+  const state = login(request("/auth/bitrix")).cookies.get(stateCookie)!.value;
+  const req = request("/auth/bitrix/callback?code=test&state=" + state, stateCookie + "=" + state);
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("private provider details")));
+  expectDenied(await callback(req), "oauth");
+});
+
 it.each([
   "https://other.bitrix24.ru/rest/",
   `https://${domain}/rest/extra`,
   `https://${domain}/rest/ `,
   undefined,
 ])("rejects client_endpoint %s before calling REST", async client_endpoint => {
-  const state = login().cookies.get(stateCookie)!.value;
+  const state = login(request("/auth/bitrix")).cookies.get(stateCookie)!.value;
   const req = request("/auth/bitrix/callback?code=test&state=" + state, stateCookie + "=" + state);
   const fetchMock = vi.fn().mockResolvedValueOnce(Response.json({domain, access_token:"token", client_endpoint}));
   vi.stubGlobal("fetch", fetchMock);
   const res = await callback(req);
-  expect(res.status).toBe(403);
-  expect(await res.text()).toBe("Access denied");
+  expectDenied(res, "oauth");
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });

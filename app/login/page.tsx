@@ -9,7 +9,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { error, next } = await searchParams;
   const path = loginPath(next);
   const href = path === "/" ? "/auth/bitrix" : "/auth/bitrix?next=" + encodeURIComponent(path);
-  const message = error === "not_employee" ? "Нет доступа к порталу. Обратитесь к администратору."
+  const message = error === "blocked" ? "Доступ к порталу закрыт администратором"
+    : error === "not_employee" ? "Нет доступа к порталу. Обратитесь к администратору."
     : error === "state" ? "Сессия входа истекла, попробуйте снова"
     : "Не удалось войти, попробуйте снова";
 

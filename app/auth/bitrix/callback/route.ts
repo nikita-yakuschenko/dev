@@ -1,5 +1,6 @@
 import { checkUserAdmin, rememberSessionRole } from "@/lib/admin/roles";
-import { userGetSelect } from "@/lib/bitrix-user";
+import { isUserBlocked } from "@/lib/admin/user-directory";
+import { bitrixPhotoUrl, bitrixUserName, userGetSelect } from "@/lib/bitrix-user";
 import { loginPath, nextCookie } from "@/lib/login-path";
 import { publicUrl } from "@/lib/public-url";
 import { NextRequest, NextResponse } from "next/server";
@@ -12,34 +13,13 @@ async function post(url: string, fields: Record<string,string>) {
   return res.json();
 }
 
-function photoUrl(value: unknown, domain: string) {
-  const raw = typeof value === "string"
-    ? value
-    : value && typeof value === "object" && "url" in value
-      ? String((value as {url?: unknown}).url ?? "")
-      : "";
-  if (!raw) return null;
-  if (/^https?:\/\//.test(raw)) return raw;
-  if (raw.startsWith("/")) return `https://${domain}${raw}`;
-  return null;
-}
-
-function displayName(user: Record<string, unknown>, fallback: string) {
-  const name = [user.NAME, user.LAST_NAME]
-    .filter((part): part is string => typeof part === "string" && part.trim() !== "")
-    .join(" ")
-    .trim();
-  if (name) return name;
-  return typeof user.LOGIN === "string" && user.LOGIN.trim() ? user.LOGIN : fallback;
-}
-
 export async function GET(req: NextRequest) {
   const params = req.nextUrl.searchParams;
   const code = params.get("code");
   const domain = process.env.B24_DOMAIN;
   function denied(
-    error: "state" | "oauth" | "not_employee",
-    stage: "state" | "token" | "endpoint" | "user" | "account" | "exception",
+    error: "state" | "oauth" | "not_employee" | "blocked",
+    stage: "state" | "token" | "endpoint" | "user" | "account" | "access" | "exception",
     detail?: string,
   ) {
     // Never log code, access tokens or client secrets.
@@ -75,6 +55,8 @@ export async function GET(req: NextRequest) {
     const account = Array.isArray(result) && result.find(u => String(u.ID) === id);
     if (account?.ACTIVE !== true) return denied("oauth", "account");
     if (account.USER_TYPE !== "employee") return denied("not_employee", "account");
+    // Blocking revokes sessions, so the block is re-checked before a new session is issued.
+    if (isUserBlocked(id)) return denied("blocked", "access");
 
     // Bitrix24 admins may edit documentation. Scope failures degrade to non-admin.
     let isAdmin = false;
@@ -87,8 +69,8 @@ export async function GET(req: NextRequest) {
     const path = loginPath(req.cookies.get(nextCookie)?.value);
     const value = issue(id, domain, req.headers);
     rememberSessionRole(value, isAdmin, auth, {
-      name: displayName(account as Record<string, unknown>, `Пользователь ${id}`),
-      photo: photoUrl((account as Record<string, unknown>).PERSONAL_PHOTO, domain),
+      name: bitrixUserName(account as Record<string, unknown>, `Пользователь ${id}`),
+      photo: bitrixPhotoUrl((account as Record<string, unknown>).PERSONAL_PHOTO, domain),
     });
     const res = NextResponse.redirect(publicUrl(path, req), 302);
     res.headers.set("Cache-Control", "no-store");

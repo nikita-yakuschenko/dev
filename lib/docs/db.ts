@@ -33,6 +33,9 @@ export function getDocsDb() {
       is_admin INTEGER NOT NULL DEFAULT 0, admin_checked_at INTEGER NOT NULL DEFAULT 0,
       access_token TEXT, user_name TEXT, user_photo TEXT
     );
+    CREATE TABLE IF NOT EXISTS access_blocks (
+      userId TEXT PRIMARY KEY, blockedAt INTEGER NOT NULL, blockedBy TEXT, blocked_name TEXT
+    );
     CREATE TABLE IF NOT EXISTS docs_pages (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       title TEXT NOT NULL,

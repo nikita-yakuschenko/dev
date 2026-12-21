@@ -7,6 +7,7 @@ import {
   IconGauge,
   IconLogout,
   IconPlugConnected,
+  IconUsers,
 } from "@tabler/icons-react";
 
 import { cn, userInitials } from "@/lib/utils";
@@ -77,6 +78,16 @@ export function AppSidebar({ canEdit = false, userName = null, userPhoto = null 
             >
               <IconEdit className="size-4 text-sidebar-foreground/50" />
               <span className="flex-1">Редактор</span>
+            </Link>
+          ) : null}
+
+          {canEdit ? (
+            <Link
+              href="/admin/users"
+              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-sidebar-foreground/72 transition hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            >
+              <IconUsers className="size-4 text-sidebar-foreground/50" />
+              <span className="flex-1">Пользователи</span>
             </Link>
           ) : null}
         </nav>

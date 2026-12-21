@@ -35,6 +35,7 @@ describe("portal shell and pages", () => {
   it("shows the editor link only for admins and renders the Bitrix24 profile", () => {
     const { rerender } = render(<AppSidebar />);
     expect(screen.queryByRole("link", { name: "Редактор" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Пользователи" })).not.toBeInTheDocument();
 
     rerender(
       <AppSidebar
@@ -47,6 +48,10 @@ describe("portal shell and pages", () => {
     expect(screen.getByRole("link", { name: "Редактор" })).toHaveAttribute(
       "href",
       "/admin/docs",
+    );
+    expect(screen.getByRole("link", { name: "Пользователи" })).toHaveAttribute(
+      "href",
+      "/admin/users",
     );
     expect(screen.getByText("Иван Петров")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Выйти" })).toBeInTheDocument();

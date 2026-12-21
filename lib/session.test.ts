@@ -8,7 +8,7 @@ import { proxy } from "@/proxy";
 import { renderToStaticMarkup } from "react-dom/server";
 import LoginPage from "@/app/login/page";
 import { nextCookie } from "./login-path";
-import { resetDocsDbForTests } from "./docs/db";
+import { getDocsDb, resetDocsDbForTests } from "./docs/db";
 import { session, stateCookie, ttl } from "./session";
 import { userGetSelect } from "./bitrix-user";
 
@@ -129,10 +129,12 @@ it.each([
 });
 
 it("requests the fields the callback checks from user.get", () => {
-  expect(userGetSelect).toEqual(expect.arrayContaining(["ACTIVE", "USER_TYPE", "ID"]));
+  expect(userGetSelect).toEqual(expect.arrayContaining(["ACTIVE", "USER_TYPE", "ID", "NAME", "LAST_NAME"]));
+  // The profile shows only the name and surname, so SECOND_NAME is not fetched.
+  expect(userGetSelect).not.toContain("SECOND_NAME");
 });
 
-async function callbackWithUser(user: Record<string, unknown>) {
+async function callbackWithUser(user: Record<string, unknown>, options: { raw?: boolean } = {}) {
   vi.useFakeTimers({toFake:["Date"]});
   const start = login(request("/auth/bitrix"));
   const state = start.cookies.get(stateCookie)!.value;
@@ -145,6 +147,7 @@ async function callbackWithUser(user: Record<string, unknown>) {
     if (url.endsWith("user.current.json")) return Response.json({result:user});
     if (url.endsWith("user.get.json")) {
       // Bitrix24 answers with the requested fields only.
+      if (options.raw) return Response.json({result:[user]});
       const picked: Record<string, unknown> = {};
       for (const [key, field] of new URLSearchParams(String(init?.body)))
         if (key.startsWith("select[")) picked[field] = user[field];
@@ -164,6 +167,22 @@ it("logs in with the fields requested from user.get", async () => {
   expect(res.headers.get("location")).toBe("https://example.org/");
   const cookie = session + "=" + res.cookies.get(session)!.value;
   expect(proxy(request("/", cookie)).status).toBe(200);
+});
+
+it("stores only the name and surname in the session profile", async () => {
+  const res = await callbackWithUser(
+    {
+      ID:"1", ACTIVE:true, USER_TYPE:"employee",
+      NAME:"Иван", SECOND_NAME:"Иванович", LAST_NAME:"Иванов",
+    },
+    { raw: true },
+  );
+  expect(res.status).toBe(302);
+  const id = res.cookies.get(session)!.value.split(".")[0];
+  const row = getDocsDb().prepare("SELECT user_name FROM sessions WHERE id = ?").get(id) as
+    | { user_name: string }
+    | undefined;
+  expect(row?.user_name).toBe("Иван Иванов");
 });
 
 it("keeps the employee gate on the fields requested from user.get", async () => {

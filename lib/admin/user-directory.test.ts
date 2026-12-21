@@ -175,6 +175,33 @@ it("shows an access state only from access_blocks", async () => {
   expect(closed.users.find((user) => user.userId === "2")?.blocked).toBe(true);
 });
 
+it("puts open access above closed access", async () => {
+  adminSession();
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json({
+        result: [
+          { ID: "1", NAME: "Анна", LAST_NAME: "Закрытая", USER_TYPE: "employee" },
+          { ID: "2", NAME: "Яков", LAST_NAME: "Открытый", USER_TYPE: "employee" },
+          { ID: "3", NAME: "Борис", LAST_NAME: "Тоже", USER_TYPE: "employee" },
+        ],
+      }),
+    ),
+  );
+  blockUser("1", "Анна Закрытая", "900");
+
+  const { users } = await listPortalUsers();
+
+  // Open access first, then the closed ones; alphabetical inside each group.
+  expect(users.map((user) => [user.name, user.blocked])).toEqual([
+    ["Борис Тоже", false],
+    ["Яков Открытый", false],
+    ["Анна Закрытая", true],
+  ]);
+});
+
 it("compares access keys as text on both sides", () => {
   const info = vi.spyOn(console, "info").mockImplementation(() => {});
   getDocsDb()

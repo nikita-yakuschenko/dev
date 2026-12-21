@@ -144,7 +144,10 @@ function localEntries(blocked: Set<string>) {
 }
 
 function sorted(users: PortalUser[]) {
-  return users.sort((a, b) => a.name.localeCompare(b.name, "ru"));
+  // Open access first; inside a group the list stays alphabetical.
+  return users.sort(
+    (a, b) => Number(a.blocked) - Number(b.blocked) || a.name.localeCompare(b.name, "ru"),
+  );
 }
 
 /** Only the viewer's own row may carry a verified admin role; everybody else is staff. */

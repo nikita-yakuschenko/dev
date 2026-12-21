@@ -14,7 +14,7 @@ import { SiteHeader } from "@/components/site-header";
 import { useMDXComponents } from "@/mdx-components";
 
 describe("portal shell and pages", () => {
-  it("renders the portal sidebar navigation", () => {
+  it("renders the AVGST sidebar navigation", () => {
     render(<AppSidebar />);
 
     expect(screen.getByText("dev.avgst")).toBeInTheDocument();
@@ -139,7 +139,7 @@ describe("portal shell and pages", () => {
 
     expect(
       screen.getByRole("heading", {
-        name: /Портал разработчика с документацией и материалами/i,
+        name: /Dev-портал для разработки продуктов AVGST/i,
       }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Открыть API 1С УПП/i })).toHaveAttribute(
@@ -206,10 +206,10 @@ describe("portal shell and pages", () => {
     );
 
     expect(metadata.title).toEqual({
-      default: "dev.avgst — портал разработчика",
+      default: "dev.avgst — портал разработчика AVGST",
       template: "%s · dev.avgst",
     });
-    expect(metadata.description).toContain("документация HTTP API");
+    expect(metadata.description).toContain("разработки продуктов");
     expect(markup).toContain('lang="ru"');
     expect(markup).not.toContain('class="dark"');
     expect(markup).toContain("medeo-sans");

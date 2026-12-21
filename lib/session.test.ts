@@ -40,6 +40,8 @@ it("renders the public login without external destinations", async () => {
   const html = renderToStaticMarkup(await LoginPage({searchParams: Promise.resolve({next:"https://other.example"})}));
   expect(html).toContain('href="/auth/bitrix"');
   expect(html).toContain("Войти через Битрикс24");
+  expect(html).toContain("dev.avgst — портал разработчика");
+  expect(html).not.toContain("AVGST");
   expect(html).not.toContain('role="alert"');
   expect(html).not.toContain("Документация доступна только сотрудникам компании.");
 });

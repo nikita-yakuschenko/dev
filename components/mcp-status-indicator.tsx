@@ -59,7 +59,7 @@ export function McpStatusIndicator() {
   }, []);
 
   const label =
-    state === "loading" ? "MCP…" : (snapshot?.label ?? "MCP недоступен");
+    state === "loading" ? "MCP…" : (snapshot?.label ?? "MCP 1C недоступен");
   const detail =
     snapshot?.detail ??
     (state === "loading"

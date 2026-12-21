@@ -116,7 +116,7 @@ function unavailableSnapshot(error: string): McpHealthSnapshot {
     qdrantReachable: false,
     collectionExists: false,
     collectionName: null,
-    label: "MCP недоступен",
+    label: "MCP 1C недоступен",
     detail: error,
     error,
     checkedAt: new Date().toISOString(),

@@ -1,6 +1,5 @@
 import { Button } from "@/components/ui/button";
 import { loginPath } from "@/lib/login-path";
-import { SITE_TITLE } from "@/lib/seo/site";
 
 export const metadata = { title: "Вход", robots: { index: false, follow: false } };
 
@@ -17,7 +16,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <main className="flex min-h-svh items-center justify-center px-4">
       <section className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-xl sm:p-8">
-        <h1 className="text-2xl font-semibold tracking-tight">{SITE_TITLE}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">dev.avgst — портал разработчика</h1>
         {error !== undefined && <p role="alert" className="mt-4 text-sm text-destructive">{message}</p>}
         <Button asChild className="mt-6 w-full">
           <a href={href}>Войти через Битрикс24</a>

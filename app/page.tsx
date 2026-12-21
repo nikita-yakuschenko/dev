@@ -26,7 +26,7 @@ import { absoluteUrl } from "@/lib/seo/site";
 export const metadata: Metadata = buildPageMetadata({
   title: "Портал разработчика",
   description:
-    "Портал разработчика: документация HTTP API, окружения и материалы для разработки продуктов.",
+    "Dev-портал AVGST: документация HTTP API, окружения и материалы для разработки продуктов.",
   path: "/",
 });
 
@@ -63,7 +63,7 @@ export default async function HomePage() {
         data={{
           "@context": "https://schema.org",
           "@type": "CollectionPage",
-          name: "Портал разработчика",
+          name: "AVGST Dev Portal",
           url: absoluteUrl("/"),
           hasPart: portalCards.map((card) => ({
             "@type": "WebPage",
@@ -76,11 +76,11 @@ export default async function HomePage() {
         <section className="portal-hero">
           <div className="relative max-w-4xl">
             <Badge variant="outline" className="mb-4 border-primary/30 text-primary">
-              dev.avgst · портал разработчика
+              dev.avgst.ru · AVGST engineering
             </Badge>
             <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-5xl">
-              Портал разработчика с{" "}
-              <span className="text-primary">документацией и материалами</span>.
+              Dev-портал для{" "}
+              <span className="text-primary">разработки продуктов</span> AVGST.
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
               Документация HTTP API, правила доступа, окружения и инженерные материалы команды —

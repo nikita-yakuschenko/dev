@@ -28,7 +28,7 @@ export default function RootLayout({
             inLanguage: "ru-RU",
             publisher: {
               "@type": "Organization",
-              name: "dev.avgst",
+              name: "AVGST",
               url: SITE_URL,
             },
           }}

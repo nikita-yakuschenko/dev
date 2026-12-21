@@ -10,6 +10,7 @@ import LoginPage from "@/app/login/page";
 import { nextCookie } from "./login-path";
 import { resetDocsDbForTests } from "./docs/db";
 import { session, stateCookie, ttl } from "./session";
+import { userGetSelect } from "./bitrix-user";
 
 const domain = "example.bitrix24.ru";
 vi.stubEnv("DOCS_DB_PATH", "./data/oauth-test.sqlite");
@@ -125,6 +126,50 @@ it.each([
   expect(out.cookies.get(session)?.maxAge).toBe(0);
   expect(proxy(page).status).toBe(302);
   vi.useRealTimers();
+});
+
+it("requests the fields the callback checks from user.get", () => {
+  expect(userGetSelect).toEqual(expect.arrayContaining(["ACTIVE", "USER_TYPE", "ID"]));
+});
+
+async function callbackWithUser(user: Record<string, unknown>) {
+  vi.useFakeTimers({toFake:["Date"]});
+  const start = login(request("/auth/bitrix"));
+  const state = start.cookies.get(stateCookie)!.value;
+  const req = request("/auth/bitrix/callback?code=test&state=" + state,
+    `${stateCookie}=${state}; ${nextCookie}=/`);
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.includes("oauth/token"))
+      return Response.json({domain:"oauth.bitrix.info", access_token:"token",
+        client_endpoint:`https://${domain}/rest/`});
+    if (url.endsWith("user.current.json")) return Response.json({result:user});
+    if (url.endsWith("user.get.json")) {
+      // Bitrix24 answers with the requested fields only.
+      const picked: Record<string, unknown> = {};
+      for (const [key, field] of new URLSearchParams(String(init?.body)))
+        if (key.startsWith("select[")) picked[field] = user[field];
+      return Response.json({result:[picked]});
+    }
+    return Response.json({result:true});
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return callback(req);
+}
+
+it("logs in with the fields requested from user.get", async () => {
+  const res = await callbackWithUser({
+    ID:"1", ACTIVE:true, USER_TYPE:"employee", NAME:"Иван", LAST_NAME:"Петров", LOGIN:"ivan",
+  });
+  expect(res.status).toBe(302);
+  expect(res.headers.get("location")).toBe("https://example.org/");
+  const cookie = session + "=" + res.cookies.get(session)!.value;
+  expect(proxy(request("/", cookie)).status).toBe(200);
+});
+
+it("keeps the employee gate on the fields requested from user.get", async () => {
+  const res = await callbackWithUser({ID:"1", ACTIVE:true, USER_TYPE:"extranet"});
+  expectDenied(res, "not_employee");
+  expect(res.cookies.get(session)).toBeUndefined();
 });
 
 it("hides token exchange failures", async () => {

@@ -3,7 +3,7 @@ import React from "react";
 import { vi } from "vitest";
 
 process.env.ADMIN_PASSWORD = "test-password";
-process.env.DOCS_DB_PATH = "./data/test-docs.sqlite";
+process.env.DOCS_DB_PATH = `./data/test-docs-${process.env.VITEST_POOL_ID}.sqlite`;
 
 vi.mock("next/link", () => ({
   default: ({

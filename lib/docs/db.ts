@@ -25,6 +25,12 @@ export function getDocsDb() {
   database = new Database(dbPath);
   database.pragma("journal_mode = WAL");
   database.exec(`
+    CREATE TABLE IF NOT EXISTS oauth_states (value TEXT PRIMARY KEY, expiresAt INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS sessions (
+      id TEXT PRIMARY KEY, userId TEXT NOT NULL, b24Domain TEXT NOT NULL,
+      createdAt INTEGER NOT NULL, expiresAt INTEGER NOT NULL, lastSeenAt INTEGER NOT NULL,
+      ip TEXT, userAgent TEXT, revokedAt INTEGER
+    );
     CREATE TABLE IF NOT EXISTS docs_pages (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       title TEXT NOT NULL,

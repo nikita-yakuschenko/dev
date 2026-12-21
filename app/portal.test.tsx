@@ -150,16 +150,17 @@ describe("portal shell and pages", () => {
     const mergedComponents = useMDXComponents({
       h1: (props) => <h1 data-testid="custom-heading" {...props} />,
     });
-    const StatusBadge = mdxComponents.StatusBadge;
-    const Heading = mergedComponents.h1;
+    type TestComponent = React.ComponentType<{ children: string }>;
+    const StatusBadge = mdxComponents.StatusBadge as TestComponent;
+    const Heading = mergedComponents.h1 as TestComponent;
 
     expect(StatusBadge).toBeDefined();
     expect(Heading).toBeDefined();
 
     render(
       <div>
-        {StatusBadge?.({ children: "Готово" })}
-        {Heading?.({ children: "Заголовок" })}
+        <StatusBadge>Готово</StatusBadge>
+        <Heading>Заголовок</Heading>
       </div>,
     );
 

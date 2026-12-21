@@ -16,7 +16,7 @@ import {
 } from "@/lib/docs/repository";
 import { mordersGetDoc } from "@/lib/docs/seed";
 
-const testDbPath = path.resolve(process.cwd(), "data", "test-docs.sqlite");
+const testDbPath = path.resolve(process.env.DOCS_DB_PATH!);
 
 function resetDbFile() {
   resetDocsDbForTests();

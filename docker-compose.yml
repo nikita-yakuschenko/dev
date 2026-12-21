@@ -10,7 +10,12 @@ services:
       - NODE_ENV=production
       - PORT=3055
       - HOSTNAME=0.0.0.0
-      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-change-me}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
+      - B24_DOMAIN=${B24_DOMAIN:-}
+      - B24_CLIENT_ID=${B24_CLIENT_ID:-}
+      - B24_CLIENT_SECRET=${B24_CLIENT_SECRET:-}
+      - B24_REDIRECT_URI=${B24_REDIRECT_URI:-}
+      - SESSION_SECRET=${SESSION_SECRET:-}
       - DOCS_DB_PATH=/app/data/docs.sqlite
       - GATEWAY_BASE_URL=${GATEWAY_BASE_URL:-}
       - MCP_URL=${MCP_URL:-https://mcp.avgst.ru/mcp}

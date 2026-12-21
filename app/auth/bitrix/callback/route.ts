@@ -25,7 +25,7 @@ function photoUrl(value: unknown, domain: string) {
 }
 
 function displayName(user: Record<string, unknown>, fallback: string) {
-  const name = [user.NAME, user.SECOND_NAME, user.LAST_NAME]
+  const name = [user.NAME, user.LAST_NAME]
     .filter((part): part is string => typeof part === "string" && part.trim() !== "")
     .join(" ")
     .trim();

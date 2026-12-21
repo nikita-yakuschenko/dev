@@ -115,7 +115,7 @@ export function buildMatchSnippet(content: string, query: string) {
   }
 
   const { start: matchIndex, length: matchLength } = match;
-  let start = Math.max(0, matchIndex - SNIPPET_RADIUS);
+  const start = Math.max(0, matchIndex - SNIPPET_RADIUS);
   let end = Math.min(plain.length, matchIndex + matchLength + SNIPPET_RADIUS);
 
   if (end - start > SNIPPET_MAX_LENGTH) {
@@ -267,27 +267,6 @@ function getSharedPrefixLength(left: string, right: string) {
   }
 
   return length;
-}
-
-function findWordPrefixIndex(text: string, query: string) {
-  const match = findRelaxedWordMatch(text, 0, query);
-  return match?.start ?? -1;
-}
-
-function findWordPrefixLength(text: string, startIndex: number, query: string) {
-  const wordPattern = /[\p{L}\p{N}_-]+/gu;
-  wordPattern.lastIndex = startIndex;
-  const match = wordPattern.exec(text);
-
-  if (!match || match.index !== startIndex) {
-    return query.length;
-  }
-
-  return match[0].length;
-}
-
-function isWordChar(char: string) {
-  return /[\p{L}\p{N}_-]/u.test(char);
 }
 
 export function searchRankedDocs(

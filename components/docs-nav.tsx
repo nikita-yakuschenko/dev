@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   IconBook2,
   IconChevronDown,
@@ -131,13 +131,13 @@ function CollapsibleNavSection({
   initialOpen?: boolean;
   forceOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(initialOpen);
+  const [open, setOpen] = useState(initialOpen || forceOpen);
+  const [previousForceOpen, setPreviousForceOpen] = useState(forceOpen);
 
-  useEffect(() => {
-    if (forceOpen) {
-      setOpen(true);
-    }
-  }, [forceOpen]);
+  if (previousForceOpen !== forceOpen) {
+    setPreviousForceOpen(forceOpen);
+    if (forceOpen) setOpen(true);
+  }
 
   return (
     <div>

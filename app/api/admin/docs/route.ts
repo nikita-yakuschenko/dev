@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 
-import { isAdminAuthenticated } from "@/lib/admin/auth";
+import { hasEditorAccess } from "@/lib/admin/auth";
 import { createDoc, listDocs } from "@/lib/docs/repository";
 import { docInputSchema } from "@/lib/docs/types";
 
 async function ensureAdmin() {
-  if (!(await isAdminAuthenticated())) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await hasEditorAccess())) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   return null;

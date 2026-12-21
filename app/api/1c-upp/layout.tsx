@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { DocsNav } from "@/components/docs-nav";
 import { PortalShell } from "@/components/portal-shell";
+import { portalViewer } from "@/lib/admin/auth";
 import { listDocs } from "@/lib/docs/repository";
 import { buildPageMetadata } from "@/lib/seo/metadata";
 
@@ -16,11 +17,12 @@ export const metadata: Metadata = buildPageMetadata({
   path: "/api/1c-upp",
 });
 
-export default function UppApiLayout({ children }: { children: ReactNode }) {
+export default async function UppApiLayout({ children }: { children: ReactNode }) {
   const docsNav = listDocs();
+  const viewer = await portalViewer();
 
   return (
-    <PortalShell>
+    <PortalShell canEdit={viewer.canEdit} userName={viewer.name} userPhoto={viewer.photo}>
       <div className="grid gap-6 lg:gap-8 xl:grid-cols-[15rem_minmax(0,1fr)] 2xl:grid-cols-[16rem_minmax(0,1fr)]">
         <aside className="xl:sticky xl:top-4 xl:h-fit">
           <div className="mb-3 px-1">

@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
+  fetchMcpHealth,
   parseMcpHealthPayload,
   parseMcpToolResult,
 } from "@/lib/mcp/health";
@@ -87,5 +88,20 @@ describe("parseMcpToolResult", () => {
       qdrant_reachable: true,
       collection_exists: true,
     });
+  });
+});
+
+describe("fetchMcpHealth", () => {
+  it("labels an unreachable service as MCP 1C unavailable", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+
+    try {
+      await expect(fetchMcpHealth()).resolves.toMatchObject({
+        status: "unavailable",
+        label: "MCP 1C недоступен",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

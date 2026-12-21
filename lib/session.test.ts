@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import { afterAll, expect, it, vi } from "vitest";
 import { GET as login } from "@/app/auth/bitrix/route";
 import { GET as callback } from "@/app/auth/bitrix/callback/route";
-import { GET as logout } from "@/app/auth/logout/route";
+import { POST as logout } from "@/app/auth/logout/route";
 import { proxy } from "@/proxy";
 import { renderToStaticMarkup } from "react-dom/server";
 import LoginPage from "@/app/login/page";
@@ -40,11 +40,14 @@ it("renders the public login without external destinations", async () => {
   const html = renderToStaticMarkup(await LoginPage({searchParams: Promise.resolve({next:"https://other.example"})}));
   expect(html).toContain('href="/auth/bitrix"');
   expect(html).toContain("Войти через Битрикс24");
+  expect(html).toContain("dev.avgst — портал разработчика");
+  expect(html).not.toContain("AVGST");
   expect(html).not.toContain('role="alert"');
+  expect(html).not.toContain("Документация доступна только сотрудникам компании.");
 });
 
 it.each([
-  ["not_employee", "Доступ только для сотрудников компании"],
+  ["not_employee", "Нет доступа к порталу. Обратитесь к администратору."],
   ["state", "Сессия входа истекла, попробуйте снова"],
   ["oauth", "Не удалось войти, попробуйте снова"],
   ["unknown-message", "Не удалось войти, попробуйте снова"],
@@ -52,6 +55,15 @@ it.each([
   const html = renderToStaticMarkup(await LoginPage({searchParams: Promise.resolve({error})}));
   expect(html).toContain(message);
   expect(html).not.toContain("unknown-message");
+});
+
+it("shows access denial without the employee-only wording", async () => {
+  const html = renderToStaticMarkup(
+    await LoginPage({ searchParams: Promise.resolve({ error: "not_employee" }) }),
+  );
+  expect(html).toContain("Нет доступа к порталу. Обратитесь к администратору.");
+  expect(html).toContain('role="alert"');
+  expect(html).not.toContain("сотрудник");
 });
 
 it("protects pages and JSON while keeping login and health public", () => {
@@ -85,14 +97,18 @@ it.each([
       domain:"oauth.bitrix.info", access_token:"token", client_endpoint:`https://${domain}/rest/`,
     }))
     .mockResolvedValueOnce(Response.json({result:user}))
-    .mockResolvedValueOnce(Response.json({result:[{...user, USER_TYPE:type}]}));
+    .mockResolvedValueOnce(Response.json({result:[{...user, USER_TYPE:type}]}))
+    .mockResolvedValueOnce(Response.json({result:true}));
   vi.stubGlobal("fetch", fetchMock);
   expectDenied(await callback(request(path)), "state");
   const res = await callback(req);
   expectDenied(await callback(req), "state");
   if (type === "inactive") return expectDenied(res, "oauth");
-  expect(fetchMock).toHaveBeenCalledTimes(3);
-  if (type === "extranet") return expectDenied(res, "not_employee");
+  if (type === "extranet") {
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    return expectDenied(res, "not_employee");
+  }
+  expect(fetchMock).toHaveBeenCalledTimes(4);
   expect(res.headers.get("location")).toBe("https://example.org" + destination);
   expect(res.status).toBe(302);
   const cookie = session + "=" + res.cookies.get(session)!.value;
@@ -101,7 +117,12 @@ it.each([
   expect(proxy(page).cookies.get(session)).toBeUndefined();
   vi.setSystemTime(Date.now() + 3600001);
   expect(proxy(page).cookies.get(session)?.maxAge).toBe(ttl);
-  logout(page);
+  const out = await logout(page);
+  expect(out.status).toBe(303);
+  expect(out.headers.get("location")).toBe("https://example.org/login");
+  expect(out.headers.get("cache-control")).toBe("no-store");
+  expect(out.cookies.get(session)?.value).toBe("");
+  expect(out.cookies.get(session)?.maxAge).toBe(0);
   expect(proxy(page).status).toBe(302);
   vi.useRealTimers();
 });

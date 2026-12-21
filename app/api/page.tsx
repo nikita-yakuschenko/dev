@@ -25,7 +25,7 @@ import { absoluteUrl } from "@/lib/seo/site";
 export const metadata: Metadata = buildPageMetadata({
   title: "Каталог API",
   description:
-    "Каталог HTTP API AVGST для разработки продуктов: документация 1С УПП, авторизация и changelog.",
+    "Каталог HTTP API: документация 1С УПП, авторизация и changelog.",
   path: "/api",
 });
 
@@ -65,7 +65,7 @@ export default async function ApiCatalogPage() {
         data={{
           "@context": "https://schema.org",
           "@type": "CollectionPage",
-          name: "Каталог API AVGST",
+          name: "Каталог API",
           url: absoluteUrl("/api"),
           hasPart: catalogCards.map((card) => ({
             "@type": "WebPage",

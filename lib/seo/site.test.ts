@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { docHref, docPriority } from "@/lib/docs/routes";
-import { buildPageTitle, excerptFromMarkdown } from "@/lib/seo/site";
+import { buildPageTitle, excerptFromMarkdown, SITE_DESCRIPTION, SITE_KEYWORDS, SITE_TITLE } from "@/lib/seo/site";
 
 describe("doc routes", () => {
   it("maps overview slug to section root", () => {
@@ -19,6 +19,14 @@ describe("doc routes", () => {
 });
 
 describe("seo helpers", () => {
+  it("uses the portal name without the company brand", () => {
+    expect(SITE_TITLE).toBe("dev.avgst — портал разработчика");
+    expect(SITE_DESCRIPTION).toBe(
+      "Портал разработчика: документация HTTP API, соглашения, матрица и changelog.",
+    );
+    expect(SITE_KEYWORDS).not.toContain("AVGST");
+  });
+
   it("builds page titles with site suffix", () => {
     expect(buildPageTitle("Авторизация")).toBe("Авторизация · dev.avgst");
   });

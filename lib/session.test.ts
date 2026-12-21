@@ -41,10 +41,11 @@ it("renders the public login without external destinations", async () => {
   expect(html).toContain('href="/auth/bitrix"');
   expect(html).toContain("Войти через Битрикс24");
   expect(html).not.toContain('role="alert"');
+  expect(html).not.toContain("Документация доступна только сотрудникам компании.");
 });
 
 it.each([
-  ["not_employee", "Доступ только для сотрудников компании"],
+  ["not_employee", "Нет доступа к порталу. Обратитесь к администратору."],
   ["state", "Сессия входа истекла, попробуйте снова"],
   ["oauth", "Не удалось войти, попробуйте снова"],
   ["unknown-message", "Не удалось войти, попробуйте снова"],
@@ -52,6 +53,15 @@ it.each([
   const html = renderToStaticMarkup(await LoginPage({searchParams: Promise.resolve({error})}));
   expect(html).toContain(message);
   expect(html).not.toContain("unknown-message");
+});
+
+it("shows access denial without the employee-only wording", async () => {
+  const html = renderToStaticMarkup(
+    await LoginPage({ searchParams: Promise.resolve({ error: "not_employee" }) }),
+  );
+  expect(html).toContain("Нет доступа к порталу. Обратитесь к администратору.");
+  expect(html).toContain('role="alert"');
+  expect(html).not.toContain("сотрудник");
 });
 
 it("protects pages and JSON while keeping login and health public", () => {

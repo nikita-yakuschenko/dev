@@ -1,11 +1,10 @@
 export const SITE_URL = "https://dev.avgst.ru";
 export const SITE_NAME = "dev.avgst";
-export const SITE_TITLE = "dev.avgst — портал разработчика AVGST";
+export const SITE_TITLE = "dev.avgst — портал разработчика";
 export const SITE_DESCRIPTION =
-  "Dev-портал AVGST: документация HTTP API, методы, авторизация и changelog для разработки продуктов.";
+  "Портал разработчика: документация HTTP API, соглашения, матрица и changelog.";
 export const SITE_LOCALE = "ru_RU";
 export const SITE_KEYWORDS = [
-  "AVGST",
   "1С УПП",
   "HTTP API",
   "разработка продуктов",

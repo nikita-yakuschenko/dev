@@ -1,6 +1,8 @@
 import { getDocsDb } from "@/lib/docs/db";
 
-const feedLimit = 30;
+// shortcut: a viewer gets the latest 500 records; switch to SQL pagination when the feed outgrows it.
+const feedLimit = 500;
+const pageSize = 20;
 const timeZone = "Europe/Moscow";
 
 /** Password logins share one read marker; Bitrix24 users are keyed by user id. */
@@ -8,9 +10,20 @@ export const adminReadKey = "admin";
 
 export type NotificationViewer = { key: string; isAdmin: boolean };
 
-export type NotificationItem = { id: string; text: string; createdAt: number; unread: boolean };
+export type NotificationItem = { id: string; text: string; createdAt: number };
 
-export type NotificationFeed = { items: NotificationItem[]; unread: number };
+export type NotificationTab = "new" | "archive";
+
+export type NotificationPage = {
+  items: NotificationItem[];
+  /** Records in the current tab. */
+  total: number;
+  page: number;
+  pages: number;
+  tab: NotificationTab;
+  /** Records newer than the read marker, counted before the page updates it. */
+  unread: number;
+};
 
 export type AccessEventKind = "login" | "blocked" | "access.block" | "access.unblock";
 
@@ -82,14 +95,13 @@ type AccessEventRow = {
   kind: string;
   userId: string | null;
   userName: string | null;
-  ip: string | null;
   createdAt: number;
 };
 
-function accessItems(since: number) {
+function accessItems() {
   const rows = getDocsDb()
     .prepare(
-      `SELECT id, kind, userId, userName, ip, createdAt FROM access_events
+      `SELECT id, kind, userId, userName, createdAt FROM access_events
        ORDER BY createdAt DESC, id DESC LIMIT ?`,
     )
     .all(feedLimit) as AccessEventRow[];
@@ -99,15 +111,7 @@ function accessItems(since: number) {
     const title = accessTitles[row.kind as AccessEventKind];
     if (!title) continue;
     const name = row.userName ?? (row.userId ? `Пользователь ${row.userId}` : "неизвестно");
-    const text = [title(name), notificationStamp(row.createdAt), row.ip ?? ""]
-      .filter(Boolean)
-      .join(", ");
-    items.push({
-      id: `access:${row.id}`,
-      text,
-      createdAt: row.createdAt,
-      unread: row.createdAt > since,
-    });
+    items.push({ id: `access:${row.id}`, text: title(name), createdAt: row.createdAt });
   }
   return items;
 }
@@ -123,7 +127,7 @@ function timestamp(value: string) {
 
 type DocRow = { id: number; title: string; slug: string; updated_at: string };
 
-function docItems(since: number) {
+function docItems() {
   // Only pages edited after creation: the initial seed is not an announcement.
   const rows = getDocsDb()
     .prepare(
@@ -135,26 +139,63 @@ function docItems(since: number) {
 
   return rows.map((row): NotificationItem => {
     const createdAt = timestamp(row.updated_at);
-    const stamp = notificationStamp(createdAt);
     return {
       id: `doc:${row.id}:${row.updated_at}`,
       text:
         row.slug === "changelog"
-          ? `Changelog обновлён, ${stamp}`
-          : `Обновлена страница «${row.title}», ${stamp}`,
+          ? "Changelog обновлён"
+          : `Обновлена страница «${row.title}»`,
       createdAt,
-      unread: createdAt > since,
     };
   });
 }
 
-/** The feed for the current viewer: access events for admins, docs edits for everyone else. */
-export function notificationFeed(viewer: NotificationViewer): NotificationFeed {
+/** The whole feed for the viewer: access events for admins, docs edits for everyone else. */
+function allItems(viewer: NotificationViewer) {
+  try {
+    return viewer.isAdmin ? accessItems() : docItems();
+  } catch {
+    return [];
+  }
+}
+
+/** How many records the viewer has not seen yet; drives the sidebar counter. */
+export function notificationUnread(viewer: NotificationViewer) {
   try {
     const since = lastReadAt(viewer.key);
-    const items = viewer.isAdmin ? accessItems(since) : docItems(since);
-    return { items, unread: items.filter((item) => item.unread).length };
+    return allItems(viewer).filter((item) => item.createdAt > since).length;
   } catch {
-    return { items: [], unread: 0 };
+    return 0;
+  }
+}
+
+/**
+ * One tab of the viewer's feed. "Новые" are newer than the read marker and
+ * "Архив" is everything else, so the caller must read this before it marks the
+ * feed as read.
+ */
+export function notificationFeed(
+  viewer: NotificationViewer,
+  options: { tab?: NotificationTab; page?: number } = {},
+): NotificationPage {
+  const tab: NotificationTab = options.tab === "archive" ? "archive" : "new";
+  try {
+    const since = lastReadAt(viewer.key);
+    const all = allItems(viewer);
+    const fresh = all.filter((item) => item.createdAt > since);
+    const bucket = tab === "archive" ? all.filter((item) => item.createdAt <= since) : fresh;
+    const pages = Math.max(1, Math.ceil(bucket.length / pageSize));
+    const requested = Math.floor(options.page ?? 1);
+    const page = Math.min(Math.max(Number.isFinite(requested) ? requested : 1, 1), pages);
+    return {
+      items: bucket.slice((page - 1) * pageSize, page * pageSize),
+      total: bucket.length,
+      page,
+      pages,
+      tab,
+      unread: fresh.length,
+    };
+  } catch {
+    return { items: [], total: 0, page: 1, pages: 1, tab, unread: 0 };
   }
 }

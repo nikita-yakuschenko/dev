@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { sessionRole, sessionView, type SessionRole } from "@/lib/admin/roles";
 import {
   adminReadKey,
-  notificationFeed,
+  notificationUnread,
   type NotificationViewer,
 } from "@/lib/notifications";
 import { session, sessionUserId } from "@/lib/session";
@@ -61,7 +61,7 @@ export async function portalViewer(): Promise<PortalViewer> {
         canEdit: true,
         name: null,
         photo: null,
-        unread: notificationFeed({ key: adminReadKey, isAdmin: true }).unread,
+        unread: notificationUnread({ key: adminReadKey, isAdmin: true }),
       };
     }
     const cookieStore = await cookies();
@@ -74,7 +74,7 @@ export async function portalViewer(): Promise<PortalViewer> {
       name: view.name,
       photo: view.photo,
       unread: signedIn
-        ? notificationFeed({ key: userId, isAdmin: view.role === "admin" }).unread
+        ? notificationUnread({ key: userId, isAdmin: view.role === "admin" })
         : 0,
     };
   } catch {

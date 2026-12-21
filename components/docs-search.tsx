@@ -30,14 +30,8 @@ export function DocsSearch() {
   useEffect(() => {
     const trimmedQuery = query.trim();
 
-    if (!trimmedQuery) {
-      setResults([]);
-      setLoading(false);
-      setActiveIndex(-1);
-      return;
-    }
+    if (!trimmedQuery) return;
 
-    setLoading(true);
     const timer = window.setTimeout(() => {
       void fetch(`/api/docs/search?q=${encodeURIComponent(trimmedQuery)}`, {
         cache: "no-store",
@@ -79,6 +73,7 @@ export function DocsSearch() {
   function navigateTo(href: string) {
     setOpen(false);
     setQuery("");
+    setLoading(false);
     setResults([]);
     setActiveIndex(-1);
     router.push(href);
@@ -128,6 +123,12 @@ export function DocsSearch() {
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
+            const hasQuery = Boolean(event.target.value.trim());
+            setLoading(hasQuery);
+            if (!hasQuery) {
+              setResults([]);
+              setActiveIndex(-1);
+            }
             setOpen(true);
           }}
           onFocus={() => {

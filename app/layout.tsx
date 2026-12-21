@@ -1,17 +1,12 @@
 import type { Metadata } from "next";
-import { Manrope } from "next/font/google";
+import { MedeoSans } from "medeo-font/sans";
+import { MedeoMono } from "medeo-font/mono";
 
 import { JsonLd } from "@/components/json-ld";
 import { rootMetadata } from "@/lib/seo/metadata";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/seo/site";
 
 import "./globals.css";
-
-const manrope = Manrope({
-  subsets: ["latin", "cyrillic"],
-  variable: "--font-avgst",
-  display: "swap",
-});
 
 export const metadata: Metadata = rootMetadata;
 
@@ -22,7 +17,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ru">
-      <body className={`${manrope.variable} font-sans`}>
+      <body className={`${MedeoSans.variable} ${MedeoMono.variable} font-sans`}>
         <JsonLd
           data={{
             "@context": "https://schema.org",

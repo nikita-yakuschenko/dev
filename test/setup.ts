@@ -16,11 +16,8 @@ vi.mock("next/link", () => ({
   }) => React.createElement("a", { href, ...props }, children),
 }));
 
-vi.mock("next/font/google", () => ({
-  Manrope: () => ({
-    variable: "font-manrope",
-  }),
-}));
+vi.mock("medeo-font/sans", () => ({ MedeoSans: { variable: "medeo-sans" } }));
+vi.mock("medeo-font/mono", () => ({ MedeoMono: { variable: "medeo-mono" } }));
 
 vi.mock("next/navigation", () => ({
   notFound: () => {

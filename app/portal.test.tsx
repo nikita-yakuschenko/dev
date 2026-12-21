@@ -142,7 +142,8 @@ describe("portal shell and pages", () => {
     expect(metadata.description).toContain("разработки продуктов");
     expect(markup).toContain('lang="ru"');
     expect(markup).not.toContain('class="dark"');
-    expect(markup).toContain("font-manrope");
+    expect(markup).toContain("medeo-sans");
+    expect(markup).toContain("medeo-mono");
     expect(markup).toContain("Root content");
   });
 

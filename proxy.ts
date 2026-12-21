@@ -22,5 +22,6 @@ export function proxy(req: NextRequest) {
   const api = path.startsWith("/api/") && !/^\/api\/1c-upp(\/|$)/.test(path);
   if (api || req.method !== "GET" || req.headers.get("accept")?.includes("json"))
     return NextResponse.json({error: "Unauthorized"}, {status: 401});
-  return new NextResponse(null, {status: 302, headers: {Location: "/auth/bitrix"}});
+  // Absolute Location: in Next 16 a relative one crashes the proxy adapter with ERR_INVALID_URL.
+  return NextResponse.redirect(new URL("/auth/bitrix", req.url), 302);
 }

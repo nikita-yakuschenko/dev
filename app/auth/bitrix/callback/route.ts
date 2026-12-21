@@ -1,4 +1,5 @@
 import { checkUserAdmin, rememberSessionRole } from "@/lib/admin/roles";
+import { userGetSelect } from "@/lib/bitrix-user";
 import { loginPath, nextCookie } from "@/lib/login-path";
 import { publicUrl } from "@/lib/public-url";
 import { NextRequest, NextResponse } from "next/server";
@@ -36,7 +37,14 @@ export async function GET(req: NextRequest) {
   const params = req.nextUrl.searchParams;
   const code = params.get("code");
   const domain = process.env.B24_DOMAIN;
-  function denied(error: "state" | "oauth" | "not_employee") {
+  function denied(
+    error: "state" | "oauth" | "not_employee",
+    stage: "state" | "token" | "endpoint" | "user" | "account" | "exception",
+    detail?: string,
+  ) {
+    // Never log code, access tokens or client secrets.
+    console.warn("b24.auth.denied",
+      detail ? { reason: error, stage, error: detail } : { reason: error, stage });
     const res = NextResponse.redirect(publicUrl("/login?error=" + error, req), 303);
     res.headers.set("Cache-Control", "no-store");
     return res;
@@ -44,34 +52,29 @@ export async function GET(req: NextRequest) {
 
   try {
     if (!consume(params.get("state") ?? "", req.cookies.get(stateCookie)?.value))
-      return denied("state");
-    if (!domain || !code) return denied("oauth");
+      return denied("state", "state");
+    if (!domain || !code) return denied("oauth", "token");
     const token = await post("https://oauth.bitrix.info/oauth/token/", {
       grant_type:"authorization_code", code, client_id:process.env.B24_CLIENT_ID!,
       client_secret:process.env.B24_CLIENT_SECRET!, redirect_uri:process.env.B24_REDIRECT_URI!,
     });
     const auth = token?.access_token;
-    if (!auth) return denied("oauth");
+    if (!auth) return denied("oauth", "token");
     // token.domain may identify the OAuth server instead of the portal.
     const base = token.client_endpoint;
-    if (base !== `https://${domain}/rest/`) return denied("oauth");
+    if (base !== `https://${domain}/rest/`) return denied("oauth", "endpoint");
     const {result:user} = await post(base + "user.current.json", {auth});
-    if (user?.ACTIVE !== true || !/^[1-9]\d*$/.test(user.ID)) return denied("oauth");
+    if (user?.ACTIVE !== true || !/^[1-9]\d*$/.test(user.ID)) return denied("oauth", "user");
     // user.current omits USER_TYPE. Check the same account in the directory.
     const id = String(user.ID);
-    const {result} = await post(base + "user.get.json", {
-      auth,
-      "FILTER[ID]": id,
-      "select[0]": "NAME",
-      "select[1]": "SECOND_NAME",
-      "select[2]": "LAST_NAME",
-      "select[3]": "LOGIN",
-      "select[4]": "PERSONAL_PHOTO",
-      IMAGE_RESIZE: "medium",
-    });
+    const fields: Record<string, string> = {
+      auth, "FILTER[ID]": id, IMAGE_RESIZE: "medium",
+    };
+    userGetSelect.forEach((field, i) => { fields[`select[${i}]`] = field; });
+    const {result} = await post(base + "user.get.json", fields);
     const account = Array.isArray(result) && result.find(u => String(u.ID) === id);
-    if (account?.ACTIVE !== true) return denied("oauth");
-    if (account.USER_TYPE !== "employee") return denied("not_employee");
+    if (account?.ACTIVE !== true) return denied("oauth", "account");
+    if (account.USER_TYPE !== "employee") return denied("not_employee", "account");
 
     // Bitrix24 admins may edit documentation. Scope failures degrade to non-admin.
     let isAdmin = false;
@@ -93,7 +96,7 @@ export async function GET(req: NextRequest) {
     res.cookies.set(session, value, {...options, maxAge:ttl});
     res.cookies.set(stateCookie, "", {...options, maxAge:0});
     return res;
-  } catch {
-    return denied("oauth");
+  } catch (error) {
+    return denied("oauth", "exception", error instanceof Error ? error.message : "unknown");
   }
 }

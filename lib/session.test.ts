@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import LoginPage from "@/app/login/page";
 import { nextCookie } from "./login-path";
 import { getDocsDb, resetDocsDbForTests } from "./docs/db";
-import { session, stateCookie, ttl } from "./session";
+import { session, sessionUserId, sign, stateCookie, ttl } from "./session";
 import { userGetSelect } from "./bitrix-user";
 
 const domain = "example.bitrix24.ru";
@@ -48,6 +48,7 @@ it("renders the public login without external destinations", async () => {
 });
 
 it.each([
+  ["blocked", "Доступ к порталу закрыт администратором"],
   ["not_employee", "Нет доступа к порталу. Обратитесь к администратору."],
   ["state", "Сессия входа истекла, попробуйте снова"],
   ["oauth", "Не удалось войти, попробуйте снова"],
@@ -167,6 +168,12 @@ it("logs in with the fields requested from user.get", async () => {
   expect(res.headers.get("location")).toBe("https://example.org/");
   const cookie = session + "=" + res.cookies.get(session)!.value;
   expect(proxy(request("/", cookie)).status).toBe(200);
+
+  const event = getDocsDb()
+    .prepare("SELECT kind, userId, userName FROM access_events ORDER BY id DESC LIMIT 1")
+    .get() as { kind: string; userId: string; userName: string };
+  expect(event).toEqual({ kind: "login", userId: "1", userName: "Иван Петров" });
+  expect(JSON.stringify(event)).not.toContain("token");
 });
 
 it("stores only the name and surname in the session profile", async () => {
@@ -189,6 +196,64 @@ it("keeps the employee gate on the fields requested from user.get", async () => 
   const res = await callbackWithUser({ID:"1", ACTIVE:true, USER_TYPE:"extranet"});
   expectDenied(res, "not_employee");
   expect(res.cookies.get(session)).toBeUndefined();
+});
+
+function sessionCount(userId: string) {
+  return (
+    getDocsDb().prepare("SELECT COUNT(*) as count FROM sessions WHERE userId = ?").get(userId) as {
+      count: number;
+    }
+  ).count;
+}
+
+it("resolves the Bitrix24 user behind a session cookie", () => {
+  const id = "f".repeat(64);
+  const now = Date.now();
+  getDocsDb().prepare("DELETE FROM sessions WHERE id = ?").run(id);
+  getDocsDb()
+    .prepare(
+      `INSERT INTO sessions (id, userId, b24Domain, createdAt, expiresAt, lastSeenAt)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+    .run(id, "42", domain, now, now + 3_600_000, now);
+
+  expect(sessionUserId()).toBeUndefined();
+  expect(sessionUserId("not-a-session")).toBeUndefined();
+  expect(sessionUserId(id + "." + sign("session", id).slice(65))).toBe("42");
+});
+
+it("denies a blocked user without issuing a session", async () => {
+  getDocsDb()
+    .prepare("INSERT OR REPLACE INTO access_blocks (userId, blockedAt, blockedBy, blocked_name) VALUES (?, ?, ?, ?)")
+    .run("1", Date.now(), "900", "Иван Петров");
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const before = sessionCount("1");
+
+  const res = await callbackWithUser({
+    ID:"1", ACTIVE:true, USER_TYPE:"employee", NAME:"Иван", LAST_NAME:"Петров",
+  });
+
+  expectDenied(res, "blocked");
+  expect(res.cookies.get(session)).toBeUndefined();
+  expect(sessionCount("1")).toBe(before);
+  expect(warn).toHaveBeenCalledWith("b24.auth.denied", { reason: "blocked", stage: "access" });
+  expect(JSON.stringify(warn.mock.calls)).not.toContain("token");
+
+  const event = getDocsDb()
+    .prepare("SELECT kind, userId, userName FROM access_events ORDER BY id DESC LIMIT 1")
+    .get() as { kind: string; userId: string; userName: string };
+  expect(event).toEqual({ kind: "blocked", userId: "1", userName: "Иван Петров" });
+});
+
+it("lets a blocked user back in after the access is returned", async () => {
+  getDocsDb().prepare("DELETE FROM access_blocks WHERE userId = ?").run("1");
+
+  const res = await callbackWithUser({
+    ID:"1", ACTIVE:true, USER_TYPE:"employee", NAME:"Иван", LAST_NAME:"Петров",
+  });
+
+  expect(res.status).toBe(302);
+  expect(res.cookies.get(session)).toBeDefined();
 });
 
 it("hides token exchange failures", async () => {

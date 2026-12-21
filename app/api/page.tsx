@@ -60,7 +60,12 @@ const catalogCards = [
 export default async function ApiCatalogPage() {
   const viewer = await portalViewer();
   return (
-    <PortalShell canEdit={viewer.canEdit} userName={viewer.name} userPhoto={viewer.photo}>
+    <PortalShell
+      canEdit={viewer.canEdit}
+      userName={viewer.name}
+      userPhoto={viewer.photo}
+      unread={viewer.unread}
+    >
       <JsonLd
         data={{
           "@context": "https://schema.org",

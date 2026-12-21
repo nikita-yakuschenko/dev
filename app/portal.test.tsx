@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -26,6 +26,7 @@ describe("portal shell and pages", () => {
     );
     expect(screen.queryByRole("link", { name: "Все API" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Редактор" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Уведомления" })).not.toBeInTheDocument();
     const logout = screen.getByRole("button", { name: "Выйти" });
     expect(logout).toHaveAttribute("type", "submit");
     expect(logout.closest("form")).toHaveAttribute("action", "/auth/logout");
@@ -35,12 +36,14 @@ describe("portal shell and pages", () => {
   it("shows the editor link only for admins and renders the Bitrix24 profile", () => {
     const { rerender } = render(<AppSidebar />);
     expect(screen.queryByRole("link", { name: "Редактор" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Пользователи" })).not.toBeInTheDocument();
 
     rerender(
       <AppSidebar
         canEdit
         userName="Иван Петров"
         userPhoto="https://example.org/photo.jpg"
+        unread={3}
       />,
     );
 
@@ -48,6 +51,13 @@ describe("portal shell and pages", () => {
       "href",
       "/admin/docs",
     );
+    expect(screen.getByRole("link", { name: "Пользователи" })).toHaveAttribute(
+      "href",
+      "/admin/users",
+    );
+    const notifications = screen.getByRole("link", { name: /Уведомления/ });
+    expect(notifications).toHaveAttribute("href", "/notifications");
+    expect(within(notifications).getByText("3")).toBeInTheDocument();
     expect(screen.getByText("Иван Петров")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Выйти" })).toBeInTheDocument();
   });
@@ -65,6 +75,8 @@ describe("portal shell and pages", () => {
 
   it("renders exactly one logout per viewport with the mobile header variant", () => {
     render(<PortalShell userName="Иван Петров" />);
+
+    expect(screen.getAllByRole("link", { name: /Уведомления/ })).toHaveLength(1);
 
     const buttons = screen.getAllByRole("button", { name: "Выйти" });
     expect(buttons).toHaveLength(2);

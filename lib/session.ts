@@ -60,3 +60,13 @@ export function revoke(value?: string) {
   const id = verify("session", value);
   if (id) getDocsDb().prepare("UPDATE sessions SET revokedAt=? WHERE id=?").run(Date.now(), id);
 }
+
+/** Bitrix24 user id behind a session cookie, if any. */
+export function sessionUserId(value?: string) {
+  const id = verify("session", value);
+  if (!id) return;
+  const row = getDocsDb().prepare("SELECT userId FROM sessions WHERE id=?").get(id) as
+    | { userId: string }
+    | undefined;
+  return row?.userId;
+}

@@ -2,11 +2,21 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { sessionRole, sessionView, type SessionRole } from "@/lib/admin/roles";
-import { session } from "@/lib/session";
+import {
+  adminReadKey,
+  notificationFeed,
+  type NotificationViewer,
+} from "@/lib/notifications";
+import { session, sessionUserId } from "@/lib/session";
 
 export const ADMIN_SESSION_COOKIE = "avgst_admin_session";
 
-export type PortalViewer = { canEdit: boolean; name: string | null; photo: string | null };
+export type PortalViewer = {
+  canEdit: boolean;
+  name: string | null;
+  photo: string | null;
+  unread: number;
+};
 
 function getAdminPassword() {
   return process.env.ADMIN_PASSWORD ?? "";
@@ -46,12 +56,45 @@ export async function hasEditorAccess() {
 /** Role and Bitrix24 profile for the portal sidebar, safe outside a request scope. */
 export async function portalViewer(): Promise<PortalViewer> {
   try {
-    if (await isAdminAuthenticated()) return { canEdit: true, name: null, photo: null };
+    if (await isAdminAuthenticated()) {
+      return {
+        canEdit: true,
+        name: null,
+        photo: null,
+        unread: notificationFeed({ key: adminReadKey, isAdmin: true }).unread,
+      };
+    }
     const cookieStore = await cookies();
-    const view = await sessionView(cookieStore.get(session)?.value);
-    return { canEdit: view.role === "admin", name: view.name, photo: view.photo };
+    const value = cookieStore.get(session)?.value;
+    const view = await sessionView(value);
+    const userId = sessionUserId(value);
+    const signedIn = view.role !== "none" && !!userId;
+    return {
+      canEdit: view.role === "admin",
+      name: view.name,
+      photo: view.photo,
+      unread: signedIn
+        ? notificationFeed({ key: userId, isAdmin: view.role === "admin" }).unread
+        : 0,
+    };
   } catch {
-    return { canEdit: false, name: null, photo: null };
+    return { canEdit: false, name: null, photo: null, unread: 0 };
+  }
+}
+
+/** Identity behind the notification read marker, or nothing for guests. */
+export async function notificationViewer(): Promise<NotificationViewer | null> {
+  try {
+    if (await isAdminAuthenticated()) return { key: adminReadKey, isAdmin: true };
+    const cookieStore = await cookies();
+    const value = cookieStore.get(session)?.value;
+    const view = await sessionView(value);
+    if (view.role === "none") return null;
+    const userId = sessionUserId(value);
+    if (!userId) return null;
+    return { key: userId, isAdmin: view.role === "admin" };
+  } catch {
+    return null;
   }
 }
 

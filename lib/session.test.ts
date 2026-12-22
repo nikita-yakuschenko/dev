@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import LoginPage from "@/app/login/page";
 import { nextCookie } from "./login-path";
 import { getDocsDb, resetDocsDbForTests } from "./docs/db";
-import { session, sessionUserId, sign, stateCookie, ttl } from "./session";
+import { absoluteTtl, session, sessionUserId, sign, stateCookie, ttl } from "./session";
 import { userGetSelect } from "./bitrix-user";
 
 const domain = "example.bitrix24.ru";
@@ -129,6 +129,47 @@ it.each([
   vi.useRealTimers();
 });
 
+function insertSession(id: string, createdAt: number, expiresAt: number, lastSeenAt: number) {
+  getDocsDb()
+    .prepare(
+      `INSERT OR REPLACE INTO sessions (id, userId, b24Domain, createdAt, expiresAt, lastSeenAt)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+    .run(id, "7", domain, createdAt, expiresAt, lastSeenAt);
+  return session + "=" + id + "." + sign("session", id).slice(65);
+}
+
+it("slides an active session up to the absolute lifetime, then asks for a login", () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const now = Date.now();
+  const expiresAt = (id: string) =>
+    (getDocsDb().prepare("SELECT expiresAt FROM sessions WHERE id = ?").get(id) as {
+      expiresAt: number;
+    }).expiresAt;
+
+  // Two hours of absence with an hour left: the next request renews the session and its cookie.
+  const id = "7".repeat(64);
+  const cookie = insertSession(id, now, now + 3600000, now - 2 * 3600000);
+  const renewed = proxy(request("/", cookie));
+  expect(renewed.status).toBe(200);
+  expect(renewed.cookies.get(session)?.maxAge).toBe(ttl);
+  expect(expiresAt(id)).toBe(now + ttl * 1000);
+
+  // A session at the absolute cap is not extended any further, and its cookie is not refreshed.
+  const oldId = "8".repeat(64);
+  const createdAt = now - (absoluteTtl - 3600) * 1000;
+  const old = insertSession(oldId, createdAt, now + 3600000, now - 2 * 3600000);
+  const capped = proxy(request("/", old));
+  expect(capped.status).toBe(200);
+  expect(capped.cookies.get(session)).toBeUndefined();
+  expect(expiresAt(oldId)).toBe(createdAt + absoluteTtl * 1000);
+
+  // Past the cap the session is closed even though the cookie still exists.
+  vi.setSystemTime(createdAt + absoluteTtl * 1000 + 1);
+  expect(proxy(request("/", old)).status).toBe(302);
+  vi.useRealTimers();
+});
+
 it("requests the fields the callback checks from user.get", () => {
   expect(userGetSelect).toEqual(expect.arrayContaining(["ACTIVE", "USER_TYPE", "ID", "NAME", "LAST_NAME"]));
   // The profile shows only the name and surname, so SECOND_NAME is not fetched.
@@ -143,7 +184,7 @@ async function callbackWithUser(user: Record<string, unknown>, options: { raw?: 
     `${stateCookie}=${state}; ${nextCookie}=/`);
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.includes("oauth/token"))
-      return Response.json({domain:"oauth.bitrix.info", access_token:"token",
+      return Response.json({domain:"oauth.bitrix.info", access_token:"token", refresh_token:"refresh",
         client_endpoint:`https://${domain}/rest/`});
     if (url.endsWith("user.current.json")) return Response.json({result:user});
     if (url.endsWith("user.get.json")) {
@@ -166,8 +207,14 @@ it("logs in with the fields requested from user.get", async () => {
   });
   expect(res.status).toBe(302);
   expect(res.headers.get("location")).toBe("https://example.org/");
-  const cookie = session + "=" + res.cookies.get(session)!.value;
+  const value = res.cookies.get(session)!.value;
+  const cookie = session + "=" + value;
   expect(proxy(request("/", cookie)).status).toBe(200);
+  // The refresh pair is what keeps the role checked after the one-hour access token dies.
+  const stored = getDocsDb()
+    .prepare("SELECT access_token, refresh_token FROM sessions WHERE id = ?")
+    .get(value.split(".")[0]);
+  expect(stored).toEqual({ access_token: "token", refresh_token: "refresh" });
 
   const event = getDocsDb()
     .prepare("SELECT kind, userId, userName FROM access_events ORDER BY id DESC LIMIT 1")

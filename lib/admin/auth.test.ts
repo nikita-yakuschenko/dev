@@ -117,4 +117,20 @@ describe("admin auth helpers", () => {
 
     await expect(notificationViewer()).resolves.toBeNull();
   });
+
+  it("closes portal functions and the editor for an expired session", async () => {
+    cookiesMap.clear();
+    getDocsDb().prepare("DELETE FROM sessions").run();
+    createSessionRow(true);
+    getDocsDb().prepare("UPDATE sessions SET expiresAt = ?").run(Date.now() - 1);
+
+    await expect(portalViewer()).resolves.toEqual({
+      canEdit: false,
+      name: null,
+      photo: null,
+      unread: 0,
+    });
+    await expect(notificationViewer()).resolves.toBeNull();
+    await expect(requireAdmin()).rejects.toThrow("NEXT_REDIRECT:/admin/login");
+  });
 });

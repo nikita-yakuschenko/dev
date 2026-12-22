@@ -31,7 +31,7 @@ export function getDocsDb() {
       createdAt INTEGER NOT NULL, expiresAt INTEGER NOT NULL, lastSeenAt INTEGER NOT NULL,
       ip TEXT, userAgent TEXT, revokedAt INTEGER,
       is_admin INTEGER NOT NULL DEFAULT 0, admin_checked_at INTEGER NOT NULL DEFAULT 0,
-      access_token TEXT, user_name TEXT, user_photo TEXT
+      access_token TEXT, refresh_token TEXT, user_name TEXT, user_photo TEXT
     );
     CREATE TABLE IF NOT EXISTS access_blocks (
       userId TEXT PRIMARY KEY, blockedAt INTEGER NOT NULL, blockedBy TEXT, blocked_name TEXT
@@ -75,6 +75,7 @@ function migrateSessions(db: Database.Database) {
     ["is_admin", "INTEGER NOT NULL DEFAULT 0"],
     ["admin_checked_at", "INTEGER NOT NULL DEFAULT 0"],
     ["access_token", "TEXT"],
+    ["refresh_token", "TEXT"],
     ["user_name", "TEXT"],
     ["user_photo", "TEXT"],
   ];

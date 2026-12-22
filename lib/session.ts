@@ -5,6 +5,8 @@ export const session = "__Host-docs";
 export const stateCookie = "__Host-state";
 export const options = { secure: true, httpOnly: true, sameSite: "lax", path: "/" } as const;
 export const ttl = 7 * 86400;
+// Activity slides the session, but never past this cap: then a new login is required.
+export const absoluteTtl = 30 * 86400;
 const hour = 3600000;
 
 export function sign(kind: string, id: string) {
@@ -47,12 +49,15 @@ export function check(value?: string) {
   if (!id || !process.env.B24_DOMAIN) return;
   const db = getDocsDb();
   const now = Date.now();
-  const row = db.prepare(`SELECT lastSeenAt FROM sessions WHERE id=? AND b24Domain=?
-    AND revokedAt IS NULL AND expiresAt>?`).get(id, process.env.B24_DOMAIN, now) as {lastSeenAt:number} | undefined;
+  const row = db.prepare(`SELECT lastSeenAt, createdAt FROM sessions WHERE id=? AND b24Domain=?
+    AND revokedAt IS NULL AND expiresAt>?`).get(id, process.env.B24_DOMAIN, now) as
+    {lastSeenAt:number; createdAt:number} | undefined;
   if (!row) return;
   if (row.lastSeenAt > now - hour) return "valid";
+  const expiresAt = Math.min(now + ttl * 1000, row.createdAt + absoluteTtl * 1000);
   const result = db.prepare(`UPDATE sessions SET lastSeenAt=?, expiresAt=?
-    WHERE id=? AND revokedAt IS NULL AND lastSeenAt<=?`).run(now, now + ttl * 1000, id, now - hour);
+    WHERE id=? AND revokedAt IS NULL AND lastSeenAt<=? AND expiresAt<?`)
+    .run(now, expiresAt, id, now - hour, expiresAt);
   return result.changes ? "renew" : "valid";
 }
 

@@ -76,7 +76,10 @@ export async function GET(req: NextRequest) {
     const path = loginPath(req.cookies.get(nextCookie)?.value);
     const value = issue(id, domain, req.headers);
     recordAccessEvent("login", { userId: id, userName: name, ip, userAgent });
-    rememberSessionRole(value, isAdmin, auth, {
+    rememberSessionRole(value, isAdmin, {
+      accessToken: auth,
+      refreshToken: token.refresh_token,
+    }, {
       name,
       photo: bitrixPhotoUrl((account as Record<string, unknown>).PERSONAL_PHOTO, domain),
     });

@@ -1,0 +1,77 @@
+name: Deploy portal to Dokploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger Dokploy deploy
+        shell: bash
+        env:
+          DOKPLOY_DEPLOY_WEBHOOK: ${{ secrets.DOKPLOY_DEPLOY_WEBHOOK }}
+        run: |
+          set -u
+
+          if [ -z "${DOKPLOY_DEPLOY_WEBHOOK:-}" ]; then
+            echo "::error::Секрет DOKPLOY_DEPLOY_WEBHOOK не задан. Добавьте Deploy Webhook URL приложения portal в Settings → Secrets and variables → Actions → New repository secret."
+            exit 1
+          fi
+
+          body_file="$(mktemp)"
+          trap 'rm -f "$body_file"' EXIT
+
+          for attempt in 1 2; do
+            echo "Попытка ${attempt} из 2: POST в Dokploy Deploy Webhook"
+
+            http_code="$(curl \
+              --fail \
+              --show-error \
+              --silent \
+              --max-time 60 \
+              --request POST \
+              --output "$body_file" \
+              --write-out '%{http_code}' \
+              "$DOKPLOY_DEPLOY_WEBHOOK")"
+            curl_status=$?
+
+            echo "HTTP-код: ${http_code:-нет ответа}"
+            if [ -s "$body_file" ]; then
+              echo "Тело ответа:"
+              cat "$body_file"
+            else
+              echo "Тело ответа: пусто"
+            fi
+
+            if [ "$curl_status" -eq 0 ]; then
+              case "$http_code" in
+                2[0-9][0-9])
+                  echo "::notice::Dokploy принял запрос на деплой (HTTP ${http_code})."
+                  exit 0
+                  ;;
+              esac
+            fi
+
+            echo "Деплой не запущен: curl завершился с кодом ${curl_status}, HTTP ${http_code:-нет ответа}."
+            if [ "$attempt" -lt 2 ]; then
+              echo "Повтор через 15 секунд."
+              sleep 15
+            fi
+          done
+
+          echo "::error::Dokploy не принял запрос на деплой после 2 попыток. Проверьте секрет DOKPLOY_DEPLOY_WEBHOOK и состояние приложения portal в Dokploy."
+          exit 1

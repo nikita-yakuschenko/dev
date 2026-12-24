@@ -31,8 +31,22 @@ export const METHOD_CATALOG: Record<MethodCategoryId, MethodCatalogEntry[]> = {
       slug: "methods/health",
       navTitle: "Health",
       service: "health",
-      endpoint: "GET /main/hs/health",
+      endpoint: "GET /v1/health",
       docTitle: "Проверка доступности API",
+    },
+    {
+      slug: "methods/meta",
+      navTitle: "Meta",
+      service: "meta",
+      endpoint: "GET /v1/meta",
+      docTitle: "Состав API и OpenAPI",
+    },
+    {
+      slug: "methods/users",
+      navTitle: "Пользователи",
+      service: "users",
+      endpoint: "GET /v1/users · POST · PATCH · DELETE",
+      docTitle: "Пользователи информационной базы",
     },
   ],
   finance: [
@@ -40,36 +54,29 @@ export const METHOD_CATALOG: Record<MethodCategoryId, MethodCatalogEntry[]> = {
       slug: "methods/cashflows-get",
       navTitle: "Денежные средства",
       service: "cashflows",
-      endpoint: "GET /main/hs/cashflows/get",
+      endpoint: "GET /v1/cashflows",
       docTitle: "Получить ведомость по денежным средствам",
     },
     {
       slug: "methods/payments-get",
       navTitle: "Заявки на расходование",
       service: "payments",
-      endpoint: "GET /main/hs/payments/get",
+      endpoint: "GET /v1/payments",
       docTitle: "Получить заявки на расходование средств",
     },
     {
-      slug: "methods/cashorders-get",
-      navTitle: "Кассовые документы",
-      service: "cashorders",
-      endpoint: "GET /main/hs/cashorders/get",
-      docTitle: "Получить кассовые документы",
+      slug: "methods/advancedreports-get",
+      navTitle: "Авансовые отчёты",
+      service: "advancedreports",
+      endpoint: "GET /v1/advancedreports",
+      docTitle: "Получить авансовые отчёты",
     },
     {
-      slug: "methods/bankpayments-get",
-      navTitle: "Банковские документы",
-      service: "bankpayments",
-      endpoint: "GET /main/hs/bankpayments/get",
-      docTitle: "Получить банковские документы",
-    },
-    {
-      slug: "methods/debtadjustments-get",
-      navTitle: "Корректировки долга",
-      service: "debtadjustments",
-      endpoint: "GET /main/hs/debtadjustments/get",
-      docTitle: "Получить корректировки долга",
+      slug: "methods/orgbankaccounts-get",
+      navTitle: "Банковские счета",
+      service: "orgbankaccounts",
+      endpoint: "GET /v1/orgbankaccounts",
+      docTitle: "Получить банковские счета организаций",
     },
   ],
   sales: [
@@ -77,15 +84,8 @@ export const METHOD_CATALOG: Record<MethodCategoryId, MethodCatalogEntry[]> = {
       slug: "methods/orders-get",
       navTitle: "Заказы покупателей",
       service: "orders",
-      endpoint: "GET /main/hs/orders/get",
+      endpoint: "GET /v1/orders",
       docTitle: "Получить заказы покупателей",
-    },
-    {
-      slug: "methods/orderclosings-get",
-      navTitle: "Закрытие заказов",
-      service: "orderclosings",
-      endpoint: "GET /main/hs/orderclosings/get",
-      docTitle: "Получить закрытия заказов покупателей",
     },
   ],
   suppliers: [
@@ -93,14 +93,14 @@ export const METHOD_CATALOG: Record<MethodCategoryId, MethodCatalogEntry[]> = {
       slug: "methods/sorders-get",
       navTitle: "Заказы поставщикам",
       service: "sorders",
-      endpoint: "GET /main/hs/sorders/get",
+      endpoint: "GET /v1/sorders",
       docTitle: "Получить заказы поставщикам",
     },
     {
       slug: "methods/suppliers-get",
       navTitle: "Поставщики",
       service: "suppliers",
-      endpoint: "GET /main/hs/suppliers/get",
+      endpoint: "GET /v1/suppliers",
       docTitle: "Получить поставщиков",
     },
   ],
@@ -109,14 +109,14 @@ export const METHOD_CATALOG: Record<MethodCategoryId, MethodCatalogEntry[]> = {
       slug: "methods/morders-get",
       navTitle: "Заказы на производство",
       service: "morders",
-      endpoint: "GET /main/hs/morders/get",
+      endpoint: "GET /v1/morders · POST",
       docTitle: "Получить заказы на производство",
     },
     {
       slug: "methods/specifications-get",
       navTitle: "Спецификации",
       service: "specifications",
-      endpoint: "GET /main/hs/specifications/get",
+      endpoint: "GET /v1/specifications",
       docTitle: "Получить спецификации номенклатуры",
     },
   ],
@@ -125,49 +125,49 @@ export const METHOD_CATALOG: Record<MethodCategoryId, MethodCatalogEntry[]> = {
       slug: "methods/receipts-get",
       navTitle: "Поступления товаров и услуг",
       service: "receipts",
-      endpoint: "GET /main/hs/receipts/get",
+      endpoint: "GET /v1/receipts",
       docTitle: "Получить поступления товаров и услуг",
     },
     {
       slug: "methods/materials-get",
       navTitle: "Номенклатура",
       service: "materials",
-      endpoint: "GET /main/hs/materials/get",
+      endpoint: "GET /v1/materials",
       docTitle: "Получить номенклатуру",
     },
     {
       slug: "methods/warehouses-get",
       navTitle: "Склады",
       service: "warehouses",
-      endpoint: "GET /main/hs/warehouses/get",
+      endpoint: "GET /v1/warehouses",
       docTitle: "Получить склады",
     },
     {
       slug: "methods/balances-get",
       navTitle: "Остатки товаров",
       service: "balances",
-      endpoint: "GET /main/hs/balances/get",
+      endpoint: "GET /v1/balances",
       docTitle: "Получить остатки товаров",
-    },
-    {
-      slug: "methods/stockbalances-get",
-      navTitle: "Стоимость остатков",
-      service: "stockbalances",
-      endpoint: "GET /main/hs/stockbalances/get",
-      docTitle: "Получить стоимость остатков товаров",
     },
     {
       slug: "methods/transfers-get",
       navTitle: "Перемещения товаров",
       service: "transfers",
-      endpoint: "GET /main/hs/transfers/get",
+      endpoint: "GET /v1/transfers",
       docTitle: "Получить перемещения товаров",
+    },
+    {
+      slug: "methods/stockbalances-get",
+      navTitle: "Стоимость остатков",
+      service: "stockbalances",
+      endpoint: "GET /v1/stockbalances",
+      docTitle: "Получить стоимость остатков товаров",
     },
     {
       slug: "methods/demands-get",
       navTitle: "Требования-накладные",
       service: "demands",
-      endpoint: "GET /main/hs/demands/get",
+      endpoint: "GET /v1/demands",
       docTitle: "Получить требования-накладные",
     },
   ],
@@ -213,13 +213,13 @@ export function buildMethodsIndexMarkdown(): string {
 
   return `# Методы API
 
-Индекс HTTP-сервисов 1С УПП, доступных через gateway. Методы сгруппированы по предметным областям.
+REST API 1С УПП по контракту \`/v1/<ресурс>\`. Один сервис \`api\` обслуживает все ресурсы; адреса сгруппированы по предметным областям.
 
 ${sections}
 
-## Требования к описанию метода
+## Как читать страницу метода
 
-Каждая страница метода должна отвечать на четыре вопроса: зачем метод нужен, какие данные он принимает, что возвращает и как правильно обрабатывать ошибки.`;
+На каждой странице — адреса списка и карточки, параметры с типами, примеры \`curl\`, ответ и коды ошибок. Общие правила авторизации, кодирования и форматов — в разделе [Авторизация](/api/1c-upp/auth).`;
 }
 
 export function buildOverviewMethodsTable(): string {
